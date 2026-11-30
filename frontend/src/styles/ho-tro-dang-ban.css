@@ -42,3 +42,52 @@
   gap: 12px;
   margin-block: 16px;
 }
+
+.thong-ke-ai {
+  display: grid;
+  gap: 12px;
+}
+
+.thong-ke-ai h2 {
+  margin: 0;
+}
+
+.thong-ke-ai-luoi {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.thong-ke-ai-luoi > div {
+  display: grid;
+  gap: 6px;
+  padding: 16px;
+  background: var(--nen-the);
+  border: 1px solid var(--vien);
+  border-top: 2px solid var(--vang);
+  border-radius: 12px;
+  min-width: 0;
+}
+
+.thong-ke-ai-luoi span,
+.thong-ke-ai-luoi small {
+  color: var(--chu-phu);
+}
+
+.thong-ke-ai-luoi strong {
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+@media (max-width: 900px) {
+  .thong-ke-ai-luoi {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .thong-ke-ai-luoi {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -7,6 +7,7 @@ import { ChoDuLieu, TieuDe } from '../components/dung-chung';
 import { useDuLieu } from '../hooks/su-dung-du-lieu';
 import { nhan, tien } from '../utils/dinh-dang';
 import TrangThaiTacVuTuDong from '../components/trang-thai-tac-vu';
+import ThongKeAIHoTro from '../components/thong-ke-ai';
 
 interface DongThongKe {
   trang_thai?: string;
@@ -78,6 +79,7 @@ export default function TongQuanQuanTri() {
             duongDan="/quan-tri/san-pham"
           />
         </div>
+        <ThongKeAIHoTro />
         <details className="tong-quan-bang-chi-tiet">
           <summary>Xem bảng số liệu chi tiết · tài khoản, giao dịch và giữ tiền</summary>
           {cacNhom.map(([khoa, ten, duongDan]) => (

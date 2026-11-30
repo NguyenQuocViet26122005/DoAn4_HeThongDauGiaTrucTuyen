@@ -2,7 +2,13 @@ import { useState } from 'react';
 import { Alert, Button, Checkbox, Input } from 'antd';
 import { useDuLieu } from '../hooks/su-dung-du-lieu';
 import { loiDeDoc } from '../services/api';
-import { chuanBiAnh, goiYAnh, type BanXemAnh, type GoiYAnh } from '../services/ho-tro-dang-ban';
+import {
+  chuanBiAnh,
+  goiYAnh,
+  type BanXemAnh,
+  type GoiYAnh,
+  type PhanHoiGoiY,
+} from '../services/ho-tro-dang-ban';
 import type { BieuMauSanPham, ThuocTinhDanhMuc } from '../types/san-pham';
 import type { DanhMuc } from '../types/du-lieu';
 import { nhan } from '../utils/dinh-dang';
@@ -13,13 +19,14 @@ export default function DangBanTuAnh({
   apDung,
 }: {
   disabled: boolean;
-  apDung: (giaTri: Partial<BieuMauSanPham>) => void;
+  apDung: (giaTri: Partial<BieuMauSanPham>, phanHoi?: PhanHoiGoiY) => void;
 }) {
   const status = useDuLieu<{ ai_san_sang: boolean }>('/listing-support/status');
   const danhMuc = useDuLieu<DanhMuc[]>('/categories');
   const [files, datFiles] = useState<File[]>([]);
   const [preview, datPreview] = useState<BanXemAnh>();
   const [goiY, datGoiY] = useState<GoiYAnh>();
+  const [maGoiY, datMaGoiY] = useState<string>();
   const [ghiChu, datGhiChu] = useState('');
   const [dongY, datDongY] = useState(false);
   const [chon, datChon] = useState<string[]>([]);
@@ -154,6 +161,7 @@ export default function DangBanTuAnh({
                       datLoi(q.thong_bao);
                     } else {
                       datGoiY(q.goi_y);
+                      datMaGoiY(q.ma_goi_y);
                     }
                   })
                 }
@@ -194,6 +202,7 @@ export default function DangBanTuAnh({
                 }
                 onClick={() => {
                   const d: Partial<BieuMauSanPham> = {};
+                  const truongApDung: string[] = [];
 
                   for (const k of [
                     'tieu_de',
@@ -203,17 +212,22 @@ export default function DangBanTuAnh({
                   ] as const) {
                     if (chon.includes(k) && goiY[k]) {
                       d[k] = goiY[k]!;
+                      truongApDung.push(k);
                     }
                   }
                   if (chon.includes('danh_muc_id')) {
-                    d.gia_tri = Object.fromEntries(
-                      goiY.thuoc_tinh
-                        .filter((t) => chon.includes(`tt:${t.thuoc_tinh_id}`))
-                        .map((t) => [t.thuoc_tinh_id, t.gia_tri]),
+                    const thuocTinhChon = goiY.thuoc_tinh.filter((t) =>
+                      chon.includes(`tt:${t.thuoc_tinh_id}`),
                     );
+
+                    d.gia_tri = Object.fromEntries(
+                      thuocTinhChon.map((t) => [t.thuoc_tinh_id, t.gia_tri]),
+                    );
+                    truongApDung.push(...thuocTinhChon.map((t) => `thuoc_tinh:${t.thuoc_tinh_id}`));
                   }
-                  apDung(d);
+                  apDung(d, maGoiY ? { ma_goi_y: maGoiY, truong: truongApDung } : undefined);
                   datGoiY(undefined);
+                  datMaGoiY(undefined);
                 }}
               >
                 Điền các trường đã chọn vào form

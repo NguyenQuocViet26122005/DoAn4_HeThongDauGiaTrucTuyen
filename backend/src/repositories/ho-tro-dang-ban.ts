@@ -23,3 +23,33 @@ export const giaDaBan = (danhMucId, sanPhamId) =>
    ORDER BY d.ngay_hoan_thanh DESC,d.id DESC LIMIT 200`,
     [sanPhamId, danhMucId],
   );
+
+// Lượt gọi AI được ghi vào nhật ký hoạt động; đếm theo ngày của phiên kết nối (+07:00).
+export const demLuotAIHomNay = async () =>
+  Number(
+    (
+      await db.truyVan(
+        `SELECT COUNT(*) AS so FROM nhat_ky_hoat_dong
+       WHERE ngay_tao>=CURDATE() AND hanh_dong='AI_GOI'`,
+      )
+    )[0]?.so ?? 0,
+  );
+
+export const raSoatAIMoiNhat = async (sanPhamId) =>
+  (
+    await db.truyVan(
+      `SELECT du_lieu_moi FROM nhat_ky_hoat_dong
+     WHERE loai_doi_tuong='san_pham' AND doi_tuong_id=? AND hanh_dong='AI_RA_SOAT_TIN'
+     ORDER BY id DESC LIMIT 1`,
+      [sanPhamId],
+    )
+  )[0] ?? null;
+
+export const nhatKyAI = (soNgay: number) =>
+  db.truyVan(
+    `SELECT hanh_dong, du_lieu_moi FROM nhat_ky_hoat_dong
+   WHERE ngay_tao>=DATE_SUB(NOW(),INTERVAL ? DAY)
+     AND hanh_dong IN ('AI_GOI','AI_GOI_Y_PHAN_HOI','DUYET_SAN_PHAM','DUYET_SAN_PHAM_SAU_KIEM_DINH')
+   ORDER BY id DESC LIMIT 20000`,
+    [soNgay],
+  );

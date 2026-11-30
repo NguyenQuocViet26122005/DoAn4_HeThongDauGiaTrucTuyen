@@ -1,78 +1,25 @@
-import fs = require('node:fs/promises');
-import path = require('node:path');
 import { randomUUID } from 'node:crypto';
-import sharp = require('sharp');
-import { createWorker } from 'tesseract.js';
 import { z } from 'zod';
-import { baoDam, LoiUngDung } from '../utils/loi';
+import { baoDam } from '../utils/loi';
 import { docSchema } from '../validations/du-lieu-dau-vao';
 import kho = require('../repositories/danh-muc-san-pham');
 import { kiemTraGiaTriThuocTinh } from './danh-muc-san-pham';
-import { coDuLieuRiengTu, coLienHe, khongDau } from './kiem-duyet-tin';
-import { aiSanSang, taoNoiDung } from './ai';
+import { coDuLieuRiengTu, coLienHe, hoSoDuocXem, khongDau } from './kiem-duyet-tin';
+import { aiSanSang } from './ai';
+import { cheChu, voiBoDocChu } from './doc-chu-anh';
+import { goiAICoGioiHan, luotAIHomNay, THONG_BAO_HET_LUOT } from './luot-ai';
+import { ghiNhatKy } from './nhat-ky-thong-bao';
+
+export { cheChu };
 
 const banXem = new Map<string, { user: string; hetHan: number; anh: string[] }>();
-let dangDocAnh = false;
-
-// Che toàn bộ chữ OCR phát hiện, bỏ EXIF/GPS. Người bán xem ảnh đã che trước khi gửi ra AI.
-export async function cheChu(buffer: Buffer, worker) {
-  const anh = await sharp(buffer, { limitInputPixels: 24000000 })
-    .rotate()
-    .resize({
-      width: 1200,
-      height: 1200,
-      fit: 'inside',
-      withoutEnlargement: true,
-    })
-    .png()
-    .toBuffer();
-  const { data } = await worker.recognize(anh, {}, { blocks: true, text: true });
-  const meta = await sharp(anh).metadata();
-  const lopChe: sharp.OverlayOptions[] = [];
-
-  for (const block of data.blocks ?? []) {
-    for (const para of block.paragraphs ?? []) {
-      for (const line of para.lines ?? []) {
-        const b = line.bbox;
-        const left = Math.max(0, b.x0 - 8);
-        const top = Math.max(0, b.y0 - 8);
-        const width = Math.min(meta.width - left, b.x1 - left + 8);
-        const height = Math.min(meta.height - top, b.y1 - top + 8);
-
-        if (width > 0 && height > 0) {
-          lopChe.push({
-            input: await sharp({
-              create: {
-                width,
-                height,
-                channels: 3,
-                background: '#555555',
-              },
-            })
-              .png()
-              .toBuffer(),
-            left,
-            top,
-          });
-        }
-      }
-    }
-  }
-
-  // Nếu OCR có chữ nhưng không có tọa độ thì chặn thay vì gửi ảnh chưa che.
-  baoDam(
-    !data.text?.trim() || lopChe.length > 0,
-    422,
-    'Không che được chữ trên ảnh; hãy chọn ảnh khác',
-  );
-
-  return `data:image/jpeg;base64,${(await sharp(anh).composite(lopChe).jpeg({ quality: 75 }).toBuffer()).toString('base64')}`;
-}
+// Mỗi lần gợi ý thành công có một mã dùng một lần để ghi phản hồi người bán áp dụng/sửa trường nào.
+const cacGoiY = new Map<string, { user: string; hetHan: number; truong: Set<string> }>();
 
 export async function chuanBiAnh(user, files: Express.Multer.File[]) {
   baoDam(aiSanSang(), 503, 'Chưa cấu hình AI; bạn vẫn đăng bán bằng form hiện có');
   baoDam(files?.length >= 3 && files.length <= 5, 400, 'Chọn từ 3 đến 5 ảnh sản phẩm');
-  baoDam(!dangDocAnh, 429, 'Đang xử lý ảnh khác; vui lòng thử lại sau');
+  baoDam((await luotAIHomNay()).con_luot, 429, THONG_BAO_HET_LUOT);
 
   for (const [k, v] of banXem) {
     if (v.hetHan < Date.now()) {
@@ -82,89 +29,35 @@ export async function chuanBiAnh(user, files: Express.Multer.File[]) {
 
   baoDam(banXem.size < 10, 429, 'Có nhiều bản xem trước đang chờ; vui lòng thử lại sau');
 
-  dangDocAnh = true;
+  const anh = await voiBoDocChu(async (worker) => {
+    const ketQua: string[] = [];
 
-  let worker;
-  let timer;
+    for (const f of files) {
+      baoDam(
+        ['image/jpeg', 'image/png', 'image/webp'].includes(f.mimetype),
+        400,
+        'Chỉ nhận ảnh JPEG, PNG, WebP',
+      );
 
-  try {
-    const langPath = path.resolve(__dirname, '../../.local/ocr');
-
-    await fs.mkdir(langPath, { recursive: true });
-    await Promise.all(
-      ['eng', 'vie'].map(async (code) => {
-        const cfg = require(`@tesseract.js-data/${code}`);
-
-        await fs.copyFile(
-          path.join(cfg.langPath, `${code}.traineddata.gz`),
-          path.join(langPath, `${code}.traineddata.gz`),
-        );
-      }),
-    );
-
-    worker = await createWorker('eng+vie', 1, {
-      langPath,
-      gzip: true,
-      cacheMethod: 'none',
-    });
-    await worker.setParameters({ user_defined_dpi: '150' });
-
-    const xuLy = async () => {
-      const anh: string[] = [];
-
-      for (const f of files) {
-        baoDam(
-          ['image/jpeg', 'image/png', 'image/webp'].includes(f.mimetype),
-          400,
-          'Chỉ nhận ảnh JPEG, PNG, WebP',
-        );
-
-        anh.push(await cheChu(f.buffer, worker));
-      }
-
-      return anh;
-    };
-    const anh = await Promise.race([
-      xuLy(),
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error('OCR_TIMEOUT')), 60000);
-      }),
-    ]);
-    const ma = randomUUID();
-
-    banXem.set(ma, {
-      user: String(user.id),
-      hetHan: Date.now() + 10 * 60000,
-      anh,
-    });
-
-    return {
-      ma,
-      anh,
-      thong_bao:
-        'Kiểm tra từng ảnh đã che chữ. Chỉ gửi khi không còn số điện thoại, email, địa chỉ hoặc giấy tờ; OCR có thể bỏ sót. Nếu còn, hủy và chọn ảnh đã cắt bỏ thông tin.',
-    };
-  } catch (e) {
-    if (e instanceof LoiUngDung) {
-      throw e;
+      ketQua.push(await cheChu(f.buffer, worker));
     }
-    console.warn('LISTING_OCR_FAILED', {
-      loai: e?.message === 'OCR_TIMEOUT' ? 'timeout' : 'decode_or_ocr',
-    });
-    throw new LoiUngDung(
-      422,
-      'Không xử lý được ảnh. Hãy thử ảnh JPEG/PNG/WebP rõ nét khác hoặc điền form thủ công.',
-    );
-  } finally {
-    clearTimeout(timer);
-    try {
-      if (worker) {
-        await worker.terminate();
-      }
-    } finally {
-      dangDocAnh = false;
-    }
-  }
+
+    return ketQua;
+  });
+  const ma = randomUUID();
+
+  banXem.set(ma, {
+    user: String(user.id),
+    hetHan: Date.now() + 10 * 60000,
+    anh,
+  });
+
+  return {
+    ma,
+    anh,
+    thong_bao:
+      'Kiểm tra từng ảnh đã che chữ. Chỉ gửi khi không còn số điện thoại, email, địa chỉ hoặc giấy tờ; OCR có thể bỏ sót. Nếu còn, hủy và chọn ảnh đã cắt bỏ thông tin.',
+  };
 }
 
 const inputSchema = z.strictObject({
@@ -210,7 +103,7 @@ export async function goiYTuAnh(user, body: unknown) {
       .max(100),
     can_bo_sung: z.array(z.string().max(300)).max(15),
   });
-  const ai = await taoNoiDung(
+  const { ket_qua: ai, het_luot: hetLuot } = await goiAICoGioiHan(
     outputSchema,
     {
       nhiem_vu:
@@ -225,7 +118,9 @@ export async function goiYTuAnh(user, body: unknown) {
   if (!ai) {
     return {
       goi_y: null,
-      thong_bao: 'AI chưa trả được gợi ý; bạn vẫn nhập form bình thường hoặc thử lại.',
+      thong_bao: hetLuot
+        ? THONG_BAO_HET_LUOT
+        : 'AI chưa trả được gợi ý; bạn vẫn nhập form bình thường hoặc thử lại.',
     };
   }
 
@@ -272,12 +167,84 @@ export async function goiYTuAnh(user, body: unknown) {
     }
   }
 
+  const maGoiY = randomUUID();
+
+  for (const [k, v] of cacGoiY) {
+    if (v.hetHan < Date.now()) {
+      cacGoiY.delete(k);
+    }
+  }
+  cacGoiY.set(maGoiY, {
+    user: String(user.id),
+    hetHan: Date.now() + 6 * 3600000,
+    truong: new Set([
+      ...(['danh_muc_id', 'tieu_de', 'tinh_trang_san_pham', 'mo_ta'] as const).filter((k) => ai[k]),
+      ...cacGiaTri.map((t) => `thuoc_tinh:${t.thuoc_tinh_id}`),
+    ]),
+  });
+
   return {
     goi_y: {
       ...ai,
       thuoc_tinh: cacGiaTri,
       can_bo_sung: [...ai.can_bo_sung, ...thieu],
     },
+    ma_goi_y: maGoiY,
     thong_bao: 'Xác nhận từng trường để áp dụng; chưa lưu hoặc gửi duyệt.',
   };
+}
+
+const phanHoiSchema = z.strictObject({
+  ma_goi_y: z.string().uuid(),
+  cac_truong: z
+    .array(
+      z.strictObject({
+        truong: z
+          .string()
+          .regex(/^(?:danh_muc_id|tieu_de|tinh_trang_san_pham|mo_ta|thuoc_tinh:[1-9]\d{0,19})$/),
+        sua_lai: z.boolean(),
+      }),
+    )
+    .min(1)
+    .max(120),
+});
+
+// Ghi khi người bán đã lưu sản phẩm sau khi áp dụng gợi ý: trường nào dùng, trường nào sửa lại.
+export async function ghiPhanHoiGoiY(user, sanPhamId: string, body: unknown) {
+  const d = docSchema(phanHoiSchema, body);
+  const goiY = cacGoiY.get(d.ma_goi_y);
+
+  baoDam(
+    goiY && goiY.user === String(user.id) && goiY.hetHan > Date.now(),
+    404,
+    'Gợi ý đã hết hạn hoặc không thuộc bạn',
+  );
+
+  const truong = [...new Map(d.cac_truong.map((t) => [t.truong, t])).values()];
+
+  baoDam(
+    truong.every((t) => goiY.truong.has(t.truong)),
+    400,
+    'Có trường không nằm trong gợi ý đã nhận',
+  );
+
+  const p = await hoSoDuocXem(user, sanPhamId);
+
+  baoDam(
+    String(p.nguoi_ban_id) === String(user.id),
+    403,
+    'Chỉ người bán của sản phẩm gửi phản hồi',
+  );
+
+  cacGoiY.delete(d.ma_goi_y);
+
+  await ghiNhatKy(user.id, 'AI_GOI_Y_PHAN_HOI', 'san_pham', sanPhamId, {
+    so_truong_goi_y: goiY.truong.size,
+    cac_truong: truong.map((t) => ({
+      truong: t.truong.startsWith('thuoc_tinh:') ? 'thuoc_tinh' : t.truong,
+      sua_lai: t.sua_lai,
+    })),
+  });
+
+  return { da_ghi: true };
 }

@@ -58,6 +58,7 @@ export async function taoNoiDung<T extends z.ZodType>(
   duLieu: unknown,
   tacVu = 'ho_tro',
   anh: string[] = [],
+  baoLoi: (loai: string) => void = () => {},
 ): Promise<z.infer<T> | null> {
   if (!aiSanSang()) {
     return null;
@@ -101,6 +102,7 @@ export async function taoNoiDung<T extends z.ZodType>(
     });
 
     if (!phanHoi.ok) {
+      baoLoi('http');
       console.warn('AI_FAILED', {
         tac_vu: tacVu,
         loai: 'http',
@@ -113,6 +115,7 @@ export async function taoNoiDung<T extends z.ZodType>(
     const ketQua = await phanHoi.json();
 
     if (ketQua.status !== 'completed') {
+      baoLoi('incomplete');
       console.warn('AI_FAILED', {
         tac_vu: tacVu,
         loai: 'incomplete',
@@ -126,6 +129,7 @@ export async function taoNoiDung<T extends z.ZodType>(
       ketQua.output?.filter((m) => m.type === 'message').flatMap((m) => m.content ?? []) ?? [];
 
     if (cacPhan.some((c) => c.type === 'refusal')) {
+      baoLoi('refusal');
       console.warn('AI_FAILED', { tac_vu: tacVu, loai: 'refusal' });
 
       return null;
@@ -138,15 +142,16 @@ export async function taoNoiDung<T extends z.ZodType>(
     const hopLe = schema.safeParse(JSON.parse(noiDung));
 
     if (!hopLe.success) {
+      baoLoi('schema');
       console.warn('AI_FAILED', { tac_vu: tacVu, loai: 'schema' });
     }
 
     return hopLe.success ? hopLe.data : null;
   } catch (loi) {
-    console.warn('AI_FAILED', {
-      tac_vu: tacVu,
-      loai: loi?.name === 'TimeoutError' ? 'timeout' : 'transport_or_json',
-    });
+    const loai = loi?.name === 'TimeoutError' ? 'timeout' : 'transport_or_json';
+
+    baoLoi(loai);
+    console.warn('AI_FAILED', { tac_vu: tacVu, loai });
 
     // Không log prompt, câu hỏi, khóa API hoặc nội dung nhà cung cấp trả về.
     return null;

@@ -432,6 +432,14 @@ async function duyet(quanTri: NguoiDungDangNhap, id, dauVao) {
       );
     }
 
+    // Ghi cảnh báo có mặt lúc quyết định để đo cảnh báo cơ bản/AI có khớp quyết định Admin không.
+    const canhBao = await require('./kiem-duyet-tin').canhBaoCoBan(banGhi);
+    const raSoatAI = await require('../repositories/ho-tro-dang-ban').raSoatAIMoiNhat(id);
+    const duLieuAI =
+      typeof raSoatAI?.du_lieu_moi === 'string'
+        ? JSON.parse(raSoatAI.du_lieu_moi)
+        : raSoatAI?.du_lieu_moi;
+
     await khoBanGhi.capNhat('san_pham', id, {
       trang_thai_duyet: trangThai,
       ly_do_tu_choi: lyDo,
@@ -446,7 +454,11 @@ async function duyet(quanTri: NguoiDungDangNhap, id, dauVao) {
         : 'DUYET_SAN_PHAM',
       'san_pham',
       id,
-      { trang_thai: trangThai },
+      {
+        trang_thai: trangThai,
+        canh_bao: canhBao.canh_bao.map((c) => c.ma),
+        canh_bao_ai: Array.isArray(duLieuAI?.canh_bao_ai) ? duLieuAI.canh_bao_ai : null,
+      },
     );
     await taoThongBao(
       banGhi.nguoi_ban_id,

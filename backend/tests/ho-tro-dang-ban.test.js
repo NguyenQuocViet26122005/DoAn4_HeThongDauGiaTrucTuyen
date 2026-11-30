@@ -7,6 +7,7 @@ const { thongKeGia } = require('../dist/services/tham-khao-gia');
 const { tinhDauVan, anhGiongNhau } = require('../dist/services/dau-van-anh');
 const { taoNoiDung, khuonGuiAI } = require('../dist/services/ai');
 const { cheChu } = require('../dist/services/dang-ban-tu-anh');
+const { tongHopThongKeAI } = require('../dist/services/thong-ke-ai');
 
 test('Cảnh báo liên hệ, cam kết; không phản chiếu dữ liệu riêng tư ra cảnh báo', () => {
   const ds = canhBaoVanBan('Hàng thật 100%', 'Zalo 0903.123.456 a@example.com https://shop.test');
@@ -440,4 +441,97 @@ test('AI trả lỗi được ghi mã lỗi; không ghi prompt hoặc bí mật;
       }
     });
   }
+});
+
+test('Tên đường trùng mặt chữ với từ sản phẩm: gõ có dấu thì so có dấu', () => {
+  for (const cau of ['ghé xem hàng ở đường Cống Quỳnh', 'nhà ở đường Chi Lăng']) {
+    assert.equal(coDuLieuRiengTu(cau), true, cau);
+  }
+  for (const cau of ['Đường may chắc chắn, đường chỉ đều', 'duong kinh 40mm', 'Áo kẻ đường sọc']) {
+    assert.equal(coDuLieuRiengTu(cau), false, cau);
+  }
+});
+
+test('Thống kê AI: lượt gọi, tỉ lệ áp dụng/sửa gợi ý, cảnh báo so với quyết định duyệt', () => {
+  const kq = tongHopThongKeAI([
+    {
+      hanh_dong: 'AI_GOI',
+      du_lieu_moi: {
+        tac_vu: 'kiem_duyet',
+        ket_qua: 'THANH_CONG',
+        so_anh: 2,
+      },
+    },
+    {
+      hanh_dong: 'AI_GOI',
+      du_lieu_moi: JSON.stringify({
+        tac_vu: 'x',
+        ket_qua: 'schema',
+        so_anh: 0,
+      }),
+    },
+    {
+      hanh_dong: 'AI_GOI_Y_PHAN_HOI',
+      du_lieu_moi: {
+        so_truong_goi_y: 4,
+        cac_truong: [
+          { truong: 'tieu_de', sua_lai: true },
+          { truong: 'thuoc_tinh', sua_lai: false },
+        ],
+      },
+    },
+    {
+      hanh_dong: 'DUYET_SAN_PHAM',
+      du_lieu_moi: {
+        trang_thai: 'TU_CHOI',
+        canh_bao: ['LIEN_HE'],
+        canh_bao_ai: null,
+      },
+    },
+    {
+      hanh_dong: 'DUYET_SAN_PHAM',
+      du_lieu_moi: {
+        trang_thai: 'DA_DUYET',
+        canh_bao: [],
+        canh_bao_ai: ['SAI_DANH_MUC'],
+      },
+    },
+    {
+      hanh_dong: 'DUYET_SAN_PHAM',
+      du_lieu_moi: {
+        trang_thai: 'DA_DUYET',
+        canh_bao: [],
+        canh_bao_ai: [],
+      },
+    },
+    { hanh_dong: 'DUYET_SAN_PHAM', du_lieu_moi: { trang_thai: 'DA_DUYET' } },
+  ]);
+
+  assert.deepEqual(
+    {
+      tong: kq.luot_goi.tong,
+      ok: kq.luot_goi.thanh_cong,
+      anh: kq.luot_goi.co_anh,
+      loi: kq.luot_goi.loi,
+    },
+    {
+      tong: 2,
+      ok: 1,
+      anh: 1,
+      loi: { schema: 1 },
+    },
+  );
+  assert.equal(kq.goi_y.ti_le_ap_dung, 50);
+  assert.equal(kq.goi_y.ti_le_sua_lai, 50);
+  assert.deepEqual(kq.goi_y.theo_truong.tieu_de, { ap_dung: 1, sua_lai: 1 });
+  assert.deepEqual(kq.kiem_duyet.co_canh_bao, { duyet: 1, tu_choi: 1 });
+  assert.deepEqual(
+    kq.kiem_duyet.khong_canh_bao,
+    { duyet: 1, tu_choi: 0 },
+    'Bỏ quyết định cũ không có canh_bao',
+  );
+  assert.deepEqual(kq.kiem_duyet.ai_da_ra_soat.co_canh_bao, { duyet: 1, tu_choi: 0 });
+  assert.equal(kq.kiem_duyet.ti_le_tu_choi_khi_co_canh_bao, 50);
+  assert.equal(kq.kiem_duyet.ti_le_tu_choi_khi_khong_canh_bao, 0);
+  assert.equal(tongHopThongKeAI([]).goi_y.ti_le_ap_dung, null);
 });

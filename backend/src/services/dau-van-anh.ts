@@ -68,15 +68,20 @@ export async function luuDauVan(tep: string, buffer: Buffer) {
   return dauVan;
 }
 
-export async function docDauVan(url: string) {
+// Chỉ nhận ảnh sản phẩm do hệ thống lưu; URL ngoài hoặc sai mẫu trả null.
+export function tepAnhCucBo(url: string) {
   const khop =
     /^\/api\/uploads\/files\/product\/([1-9]\d*)\/([0-9a-f-]{36}\.(?:jpg|png|webp))$/.exec(url);
 
-  if (!khop) {
+  return khop ? path.join(cauHinh.uploadRoot, 'product', khop[1], khop[2]) : null;
+}
+
+export async function docDauVan(url: string) {
+  const tep = tepAnhCucBo(url);
+
+  if (!tep) {
     return null;
   }
-
-  const tep = path.join(cauHinh.uploadRoot, 'product', khop[1], khop[2]);
 
   try {
     const stat = await fs.stat(tep);

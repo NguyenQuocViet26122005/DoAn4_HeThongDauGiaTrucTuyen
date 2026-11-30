@@ -7,7 +7,7 @@ import ThuocTinhSanPham from '../components/thuoc-tinh-san-pham';
 import AnhSanPhamNguoiBan from '../components/anh-san-pham-nguoi-ban';
 import DangBanTuAnh from '../components/dang-ban-tu-anh';
 import KiemDuyetNoiDung from '../components/kiem-duyet-tin';
-import { raSoatTin } from '../services/ho-tro-dang-ban';
+import { guiPhanHoiGoiY, raSoatTin, type PhanHoiGoiY } from '../services/ho-tro-dang-ban';
 import { useDuLieu } from '../hooks/su-dung-du-lieu';
 import { usePhienDangNhap } from '../store/phien-dang-nhap';
 import { boNho, loiDeDoc } from '../services/api';
@@ -30,6 +30,10 @@ function BieuMauBienTap({
   const [chuaLuu, datChuaLuu] = useState(false);
   const [soAnhCho, datSoAnhCho] = useState(0);
   const [loi, datLoi] = useState('');
+  // Gợi ý AI đã điền vào form nhưng chưa lưu; gửi phản hồi sau khi lưu thành công.
+  const [goiYChoLuu, datGoiYChoLuu] = useState<
+    (PhanHoiGoiY & { giaTri: Partial<BieuMauSanPham> })[]
+  >([]);
   const danhMuc = useDuLieu<DanhMuc[]>('/categories');
   const danhMucId = Form.useWatch('danh_muc_id', bieuMau) || sanPham?.danh_muc_id;
   const thuocTinh = useDuLieu<ThuocTinhDanhMuc[]>(
@@ -72,6 +76,7 @@ function BieuMauBienTap({
       capNhatSanPham(ketQua);
       datChuaLuu(false);
       message.success('Đã lưu bản nháp');
+      guiPhanHoiSauKhiLuu(ketQua.id, duLieu);
       if (!sanPham) {
         diDen(`/nguoi-ban/san-pham/${ketQua.id}`, { replace: true });
       }
@@ -80,6 +85,29 @@ function BieuMauBienTap({
     } finally {
       datDangXuLy(false);
     }
+  }
+
+  function guiPhanHoiSauKhiLuu(sanPhamId: string, daLuu: BieuMauSanPham) {
+    const chuoi = (v: unknown) => String(v ?? '').trim();
+
+    for (const goiY of goiYChoLuu) {
+      const cacTruong = goiY.truong.map((truong) => {
+        const [ten, thuocTinhId] = truong.split(':');
+        const truocKhiLuu =
+          ten === 'thuoc_tinh'
+            ? goiY.giaTri.gia_tri?.[thuocTinhId]
+            : goiY.giaTri[ten as keyof BieuMauSanPham];
+        const sauKhiLuu =
+          ten === 'thuoc_tinh' ? daLuu.gia_tri?.[thuocTinhId] : daLuu[ten as keyof BieuMauSanPham];
+
+        return { truong, sua_lai: chuoi(truocKhiLuu) !== chuoi(sauKhiLuu) };
+      });
+
+      if (cacTruong.length) {
+        void guiPhanHoiGoiY(sanPhamId, goiY.ma_goi_y, cacTruong).catch(() => undefined);
+      }
+    }
+    datGoiYChoLuu([]);
   }
 
   async function guiDuyet() {
@@ -207,7 +235,7 @@ function BieuMauBienTap({
               {coTheSua && (
                 <DangBanTuAnh
                   disabled={dangXuLy}
-                  apDung={(d) => {
+                  apDung={(d, phanHoi) => {
                     if (
                       d.danh_muc_id &&
                       String(d.danh_muc_id) !== String(bieuMau.getFieldValue('danh_muc_id'))
@@ -216,6 +244,9 @@ function BieuMauBienTap({
                     }
                     bieuMau.setFieldsValue(d);
                     datChuaLuu(true);
+                    if (phanHoi?.truong.length) {
+                      datGoiYChoLuu((cu) => [...cu, { ...phanHoi, giaTri: d }]);
+                    }
                   }}
                 />
               )}

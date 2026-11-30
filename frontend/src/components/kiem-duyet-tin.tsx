@@ -54,6 +54,9 @@ export default function KiemDuyetNoiDung({ id, coBan }: { id: string; coBan?: Ki
                   Một số ảnh không đọc được hoặc không phải ảnh cục bộ nên chưa đối chiếu đầy đủ.
                 </p>
               )}
+              {!!duLieu.anh_ai_da_xem && (
+                <p>AI đã xem {duLieu.anh_ai_da_xem} ảnh sản phẩm đã che chữ.</p>
+              )}
               <p>Cảnh báo là tín hiệu tham khảo. Admin vẫn quyết định duyệt hoặc từ chối.</p>
             </>
           }
@@ -71,7 +74,8 @@ export default function KiemDuyetNoiDung({ id, coBan }: { id: string; coBan?: Ki
       </div>
       {trangThai.data?.ai_san_sang && (
         <small>
-          AI chỉ nhận nội dung tin và thuộc tính đã lọc; hãy bỏ thông tin liên hệ, địa chỉ trước.
+          AI nhận nội dung tin, thuộc tính đã lọc và tối đa 3 ảnh sản phẩm đã che chữ; hãy bỏ thông
+          tin liên hệ, địa chỉ trước.
         </small>
       )}
       {duLieu?.thong_bao && <Alert type="info" title={duLieu.thong_bao} />}
