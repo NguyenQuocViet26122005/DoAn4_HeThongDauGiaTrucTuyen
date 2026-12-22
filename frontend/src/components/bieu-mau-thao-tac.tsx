@@ -9,10 +9,13 @@ export default function BieuMauThaoTac<T extends object>({
   onGui,
   banDau,
   khoa = false,
+  motBuoc = false,
 }: {
   ten: string;
   children: ReactNode;
-  xacNhan: (duLieu: T) => ReactNode;
+  // Thao tác nhẹ, sửa lại được: gửi ngay sau khi điền, không qua màn xác nhận thứ hai.
+  motBuoc?: boolean;
+  xacNhan?: (duLieu: T) => ReactNode;
   onGui: (duLieu: T) => Promise<void>;
   banDau?: Partial<T>;
   khoa?: boolean;
@@ -35,8 +38,8 @@ export default function BieuMauThaoTac<T extends object>({
     datLoi('');
   }
 
-  async function gui() {
-    if (!duLieu || khoa || dangXuLy.current) {
+  async function gui(giaTri = duLieu) {
+    if (!giaTri || khoa || dangXuLy.current) {
       return;
     }
 
@@ -45,7 +48,7 @@ export default function BieuMauThaoTac<T extends object>({
     datLoi('');
 
     try {
-      await onGui(duLieu);
+      await onGui(giaTri);
       datMo(false);
       datDuLieu(undefined);
       bieuMau.resetFields();
@@ -98,7 +101,7 @@ export default function BieuMauThaoTac<T extends object>({
               loading={dangGui}
               onClick={() => (duLieu ? void gui() : bieuMau.submit())}
             >
-              {duLieu ? 'Xác nhận' : 'Tiếp tục'}
+              {duLieu ? 'Xác nhận' : motBuoc ? 'Gửi' : 'Tiếp tục'}
             </Button>
           </>
         }
@@ -110,12 +113,12 @@ export default function BieuMauThaoTac<T extends object>({
             layout="vertical"
             initialValues={banDau}
             disabled={dangGui || khoa}
-            onFinish={datDuLieu}
+            onFinish={(giaTri: T) => (motBuoc ? void gui(giaTri) : datDuLieu(giaTri))}
           >
             {children}
           </Form>
         </div>
-        {duLieu && <div className="noi-dung-xac-nhan">{xacNhan(duLieu)}</div>}
+        {duLieu && xacNhan && <div className="noi-dung-xac-nhan">{xacNhan(duLieu)}</div>}
         {loi && <Alert type="error" title={loi} />}
       </Modal>
     </>

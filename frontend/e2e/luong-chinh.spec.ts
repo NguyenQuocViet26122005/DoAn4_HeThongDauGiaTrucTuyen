@@ -39,8 +39,9 @@ test('Đặt cọc rồi mới mở được ô đặt giá; danh sách hiện l
   await expect(page.getByText('Hoàn tất đặt cọc để mở thao tác trả giá')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Xem lại mức đặt' })).toBeDisabled();
 
-  await page.getByRole('button', { name: 'Đăng ký tham gia phiên' }).click();
-  await page.getByRole('button', { name: 'Thanh toán cọc' }).click();
+  // Một nút: tự đăng ký tham gia rồi thu cọc, không còn bước đăng ký riêng.
+  await expect(page.getByRole('button', { name: 'Đăng ký tham gia phiên' })).toHaveCount(0);
+  await page.getByRole('button', { name: /^Đặt cọc 1\.800\.000/ }).click();
   await page.getByRole('button', { name: 'Xác nhận thanh toán' }).click();
   await expect(page.getByText('Đã ghi nhận thanh toán cọc')).toBeVisible();
 

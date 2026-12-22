@@ -10,6 +10,7 @@ export default function SuaHoSo({ nguoiDung }: { nguoiDung: NguoiDung }) {
 
   return (
     <BieuMauThaoTac<{ ho_ten: string; so_dien_thoai?: string }>
+      motBuoc
       ten="Chỉnh sửa hồ sơ"
       banDau={{ ho_ten: nguoiDung.ho_ten, so_dien_thoai: nguoiDung.so_dien_thoai || '' }}
       xacNhan={(duLieu) => (

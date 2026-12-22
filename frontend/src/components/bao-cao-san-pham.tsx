@@ -43,6 +43,7 @@ export default function BaoCaoSanPham({
 
   return (
     <BieuMauThaoTac<DuLieuBaoCao>
+      motBuoc
       ten="Báo cáo sản phẩm"
       banDau={{ ly_do: 'THONG_TIN_SAI' }}
       xacNhan={(duLieu) => (

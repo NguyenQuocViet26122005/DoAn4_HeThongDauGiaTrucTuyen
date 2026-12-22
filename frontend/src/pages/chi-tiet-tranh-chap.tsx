@@ -22,6 +22,15 @@ function NoiDungTranhChap({ hoSo }: { hoSo: ChiTietTranhChap }) {
   // Hàng chưa tới người mua (yêu cầu hủy trước/đang giao): không giải ngân được, chỉ hoàn
   // cho người mua hoặc cho đơn tiếp tục; khớp điều kiện Backend.
   const chuaGiaoToiNguoiMua = !!don.data && !don.data.ngay_giao_hang && !don.data.xu_ly_hang;
+  // Khớp Backend (kiemTraHoanTien): chỉ hoàn tiền khi hàng đã kiểm kê hoặc đã có kết luận vị trí.
+  const duocHoanTien = [
+    'DA_KIEM_KE',
+    'CAN_XU_LY',
+    'DU_DIEU_KIEN_BAN_LAI',
+    'THAT_LAC',
+    'DANG_TRA_NGUOI_BAN',
+    'DA_TRA_NGUOI_BAN',
+  ].includes(don.data?.xu_ly_hang?.trang_thai ?? '');
   const laNguoiBan =
     nguoiDung?.vai_tro === 'NGUOI_DUNG' && String(nguoiDung.id) === String(don.data?.nguoi_ban_id);
   const hoSoKiemDinh = hoSo.ho_so_kiem_dinh;
@@ -126,6 +135,7 @@ function NoiDungTranhChap({ hoSo }: { hoSo: ChiTietTranhChap }) {
               )}
               {dangMo && laNguoiBan && (
                 <BieuMauThaoTac<{ phan_hoi_nguoi_ban: string }>
+                  motBuoc
                   ten="Gửi phản hồi người bán"
                   banDau={{ phan_hoi_nguoi_ban: hoSo.phan_hoi_nguoi_ban || '' }}
                   xacNhan={(duLieu) => <p className="van-ban-dai">{duLieu.phan_hoi_nguoi_ban}</p>}
@@ -166,6 +176,29 @@ function NoiDungTranhChap({ hoSo }: { hoSo: ChiTietTranhChap }) {
                       title="Tiếp nhận hồ sơ trước, sau đó mới ra quyết định xử lý."
                     />
                   )}
+                  {hoSo.trang_thai === 'QUAN_TRI_DANG_XU_LY' && !duocHoanTien && (
+                    <Alert
+                      type="info"
+                      showIcon
+                      title="Chọn hướng trước khi ra quyết định"
+                      description={
+                        <>
+                          <p>
+                            <strong>Hoàn tiền cho người mua:</strong> làm lần lượt trong khối{' '}
+                            <a href="#xu-ly-hang">Thu hồi, kiểm kê & bán lại</a> ở cuối trang (khởi
+                            tạo → gửi hoàn và nhận lại nếu hàng đã rời trung tâm → kiểm kê), sau đó
+                            quay lại đây chọn hoàn tiền.
+                          </p>
+                          {chuaGiaoToiNguoiMua && (
+                            <p>
+                              <strong>Cho đơn tiếp tục:</strong> chọn “Không chấp nhận yêu cầu, tiếp
+                              tục giao dịch” ngay, không khởi tạo xử lý hàng.
+                            </p>
+                          )}
+                        </>
+                      }
+                    />
+                  )}
                   {hoSo.trang_thai === 'QUAN_TRI_DANG_XU_LY' && (
                     <BieuMauThaoTac<{
                       ket_qua: 'NGUOI_MUA' | 'NGUOI_BAN' | 'TIEP_TUC';
@@ -204,7 +237,13 @@ function NoiDungTranhChap({ hoSo }: { hoSo: ChiTietTranhChap }) {
                       >
                         <Select
                           options={[
-                            { value: 'NGUOI_MUA', label: 'Hoàn toàn bộ cho người mua' },
+                            {
+                              value: 'NGUOI_MUA',
+                              label: duocHoanTien
+                                ? 'Hoàn toàn bộ cho người mua'
+                                : 'Hoàn toàn bộ cho người mua (cần kiểm kê hàng trước)',
+                              disabled: !duocHoanTien,
+                            },
                             ...(chuaGiaoToiNguoiMua
                               ? [
                                   {
@@ -250,7 +289,11 @@ function NoiDungTranhChap({ hoSo }: { hoSo: ChiTietTranhChap }) {
         </ChoDuLieu>
       </section>
       <BangChungTranhChap key={hoSo.id} hoSo={hoSo} />
-      {don.data && <XuLyHangHoan don={don.data} />}
+      {don.data && (
+        <div id="xu-ly-hang">
+          <XuLyHangHoan don={don.data} />
+        </div>
+      )}
       {hoSoKiemDinh && (
         <section className="tam-noi-dung">
           <h2>Hồ sơ kiểm định liên quan</h2>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Button, Descriptions, Skeleton } from 'antd';
+import { Alert, Descriptions, Skeleton } from 'antd';
 import { Link } from 'react-router-dom';
 import { ChoDuLieu, TrangThai } from './dung-chung';
 import DatGia from './dat-gia';
@@ -8,7 +8,6 @@ import { noiDungDiaChi } from '../utils/dia-chi';
 import { useDuLieu } from '../hooks/su-dung-du-lieu';
 import { usePhienDangNhap } from '../store/phien-dang-nhap';
 import { dangKyCoc, lamMoiThamGia } from '../services/tham-gia-phien';
-import { loiDeDoc } from '../services/api';
 import type { NguoiDung, Phien } from '../types/du-lieu';
 import type { DatCoc as HoSoCoc, DiaChi, KetQuaThanhToan } from '../types/tham-gia-phien';
 import { mocThoiGian, tien } from '../utils/dinh-dang';
@@ -127,8 +126,6 @@ function ThaoTacNguoiMua({ phien, nguoiDung }: { phien: Phien; nguoiDung: NguoiD
     useChuKyDuPhong(10000),
   );
   const [hienTai, datHienTai] = useState(gioMayChu);
-  const [dangDangKy, datDangDangKy] = useState(false);
-  const [loi, datLoi] = useState('');
   const [ketQuaCoc, datKetQuaCoc] = useState<KetQuaThanhToan>();
 
   useEffect(() => {
@@ -155,20 +152,6 @@ function ThaoTacNguoiMua({ phien, nguoiDung }: { phien: Phien; nguoiDung: NguoiD
       : !daBatDau
         ? 'Phiên chưa bắt đầu. Bạn có thể đăng ký và đặt cọc trước nếu phiên yêu cầu.'
         : null;
-
-  async function dangKy() {
-    datDangDangKy(true);
-    datLoi('');
-
-    try {
-      await dangKyCoc(phien.id);
-      await lamMoiThamGia(phien.id);
-    } catch (loiGui) {
-      datLoi(loiDeDoc(loiGui));
-    } finally {
-      datDangDangKy(false);
-    }
-  }
 
   return (
     <ChoDuLieu truyVan={diaChi}>
@@ -204,7 +187,6 @@ function ThaoTacNguoiMua({ phien, nguoiDung }: { phien: Phien; nguoiDung: NguoiD
                   <TrangThai giaTri={coc.data.trang_thai} />
                 ))}
               {coc.data?.ly_do_xu_ly && <p>{coc.data.ly_do_xu_ly}</p>}
-              {loi && <Alert type="error" title={loi} />}
               {ketQuaCoc && (
                 <Alert
                   type={ketQuaCoc.ket_qua_mo_phong === 'THANH_CONG' ? 'success' : 'warning'}
@@ -215,27 +197,26 @@ function ThaoTacNguoiMua({ phien, nguoiDung }: { phien: Phien; nguoiDung: NguoiD
                   }
                 />
               )}
-              {!coc.data && (
-                <Button
-                  block
-                  disabled={!diaChiNhan || !conHieuLuc}
-                  loading={dangDangKy}
-                  onClick={() => void dangKy()}
-                >
-                  Đăng ký tham gia phiên
-                </Button>
-              )}
               {coc.data?.trang_thai !== 'DA_DAT_COC' && (
                 <ThanhToanMoPhong
                   nguoiDungId={nguoiDung.id}
                   doiTuongId={phien.id}
                   loai="coc"
-                  ten="Thanh toán cọc"
+                  ten={`Đặt cọc ${tien(phien.so_tien_dat_coc)}`}
                   khoa={
                     !diaChiNhan ||
                     !conHieuLuc ||
-                    !coc.data ||
-                    !['CHO_THANH_TOAN', 'THAT_BAI'].includes(coc.data.trang_thai)
+                    (!!coc.data && !['CHO_THANH_TOAN', 'THAT_BAI'].includes(coc.data.trang_thai))
+                  }
+                  // Chưa đăng ký thì đăng ký ngay trong cùng lần bấm, không cần nút riêng.
+                  truocKhiGui={
+                    coc.data
+                      ? undefined
+                      : async () => {
+                          await dangKyCoc(phien.id);
+                          // Lỗi thanh toán sau đó thì lần bấm sau chỉ còn bước trả cọc.
+                          await lamMoiThamGia(phien.id);
+                        }
                   }
                   daXuLy={(phanHoi) => {
                     datKetQuaCoc(phanHoi);
@@ -246,6 +227,11 @@ function ThaoTacNguoiMua({ phien, nguoiDung }: { phien: Phien; nguoiDung: NguoiD
                     Tiền cọc: <strong>{tien(phien.so_tien_dat_coc)}</strong>
                   </p>
                   <p>Khoản cọc này dành riêng cho phiên #{phien.id}.</p>
+                  {!coc.data && (
+                    <p className="chu-mo">
+                      Hệ thống đăng ký bạn tham gia phiên và thu cọc trong cùng bước này.
+                    </p>
+                  )}
                 </ThanhToanMoPhong>
               )}
             </section>

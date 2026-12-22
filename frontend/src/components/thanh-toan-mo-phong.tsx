@@ -18,6 +18,7 @@ export default function ThanhToanMoPhong({
   children,
   daXuLy,
   onLanCho,
+  truocKhiGui,
 }: {
   nguoiDungId: string;
   doiTuongId: string;
@@ -27,6 +28,8 @@ export default function ThanhToanMoPhong({
   children: ReactNode;
   daXuLy: (ketQua: KetQuaThanhToan) => void;
   onLanCho?: (dangCho: boolean) => void;
+  // Bước bắt buộc trước lần thanh toán mới (ví dụ tự đăng ký tham gia trước khi trả cọc).
+  truocKhiGui?: () => Promise<unknown>;
 }) {
   const tenLuu = tenLanThanhToan(nguoiDungId, doiTuongId, loai);
   const [banDau] = useState(() => {
@@ -57,6 +60,10 @@ export default function ThanhToanMoPhong({
     datLoi('');
 
     try {
+      if (!lan && truocKhiGui) {
+        await truocKhiGui();
+      }
+
       const lanGui = lan || { khoa_yeu_cau: maNgauNhien(), ket_qua_mo_phong: ketQua };
 
       luuLanThanhToan(tenLuu, lanGui);

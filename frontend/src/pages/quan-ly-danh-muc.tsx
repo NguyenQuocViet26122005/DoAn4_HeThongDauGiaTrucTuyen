@@ -42,6 +42,7 @@ async function lamMoiDanhMuc(id?: string) {
 function SuaDanhMuc({ muc, danhSach }: { muc?: DanhMucQuanTri; danhSach: DanhMucQuanTri[] }) {
   return (
     <BieuMauThaoTac<DuLieuDanhMuc>
+      motBuoc
       ten={muc ? 'Sửa danh mục' : 'Thêm danh mục'}
       banDau={
         muc
@@ -140,6 +141,7 @@ function SuaDanhMuc({ muc, danhSach }: { muc?: DanhMucQuanTri; danhSach: DanhMuc
 function SuaThuocTinh({ muc, danhMucId }: { muc?: ThuocTinh; danhMucId: string }) {
   return (
     <BieuMauThaoTac<DuLieuThuocTinh>
+      motBuoc
       ten={muc ? `Sửa ${muc.ten_thuoc_tinh}` : 'Thêm thuộc tính'}
       banDau={
         muc
