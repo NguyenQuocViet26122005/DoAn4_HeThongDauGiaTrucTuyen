@@ -240,7 +240,11 @@ async function giaiQuyet(quanTri: NguoiDungDangNhap, id, duLieuNhap: unknown) {
   baoDam(quanTri.vai_tro === 'QUAN_TRI', 403, 'Chỉ Admin được giải quyết tranh chấp');
 
   const dauVao = kiemTra.docSchema(giaiQuyetSchema, duLieuNhap);
-  const ketQua = kiemTra.giaTriLuaChon(dauVao.ket_qua, ['NGUOI_MUA', 'NGUOI_BAN'], 'Kết quả');
+  const ketQua = kiemTra.giaTriLuaChon(
+    dauVao.ket_qua,
+    ['NGUOI_MUA', 'NGUOI_BAN', 'TIEP_TUC'],
+    'Kết quả',
+  );
   const tienYeuCau =
     dauVao.so_tien_hoan == null ? null : kiemTra.kiemTraTien(dauVao.so_tien_hoan, 'Số tiền hoàn');
   const giaiThich = kiemTra.chuoi(dauVao.ket_qua_xu_ly, 'Kết quả xử lý', 20000);
@@ -279,10 +283,24 @@ async function giaiQuyet(quanTri: NguoiDungDangNhap, id, duLieuNhap: unknown) {
       'Chỉ hoàn toàn bộ tiền gồm phí vận chuyển hoặc giải ngân toàn bộ',
     );
 
+    const hangHoan = require('./hang-hoan');
+    const hoSoHang = hangHoan.docXuLyHang(donHang);
+
+    if (ketQua === 'TIEP_TUC') {
+      return tiepTucGiaoDich(quanTri, tranhChap, donHang, hoSoHang, giaiThich);
+    }
+
+    // Chấp nhận hủy vẫn phải thu hồi và kiểm kê hàng trước khi hoàn tiền (mục 24.4 tài liệu nghiệp vụ).
     if (ketQua === 'NGUOI_MUA') {
-      require('./hang-hoan').kiemTraHoanTien(donHang);
-    } else {
-      const hang = require('./hang-hoan').docXuLyHang(donHang);
+      baoDam(
+        hoSoHang || donHang.nguon_gui_hang !== 'TRUNG_TAM' || donHang.ngay_gui_hang,
+        409,
+        'Hàng đang ở trung tâm: mở mục xử lý hàng của đơn, khởi tạo và kiểm kê trước khi hoàn tiền',
+      );
+
+      hangHoan.kiemTraHoanTien(donHang);
+    } else if (ketQua === 'NGUOI_BAN') {
+      const hang = hoSoHang;
 
       baoDam(
         !hang || ['DA_DUNG_THU_HOI', 'DA_GIAO_LAI_NGUOI_MUA'].includes(hang.trang_thai),
@@ -363,6 +381,64 @@ async function giaiQuyet(quanTri: NguoiDungDangNhap, id, duLieuNhap: unknown) {
 
     return chiTiet(quanTri, id);
   });
+}
+
+// Admin từ chối yêu cầu hủy/khiếu nại khi hàng chưa tới người mua: đơn quay lại bước trước,
+// tiền tiếp tục được giữ. Thời gian treo vì tranh chấp được cộng vào các hạn để không tính lỗi oan.
+async function tiepTucGiaoDich(
+  quanTri: NguoiDungDangNhap,
+  tranhChap: BanGhiSQL,
+  donHang: BanGhiSQL,
+  hoSoHang,
+  giaiThich: string,
+) {
+  baoDam(
+    !donHang.ngay_giao_hang && !hoSoHang,
+    409,
+    'Chỉ tiếp tục giao dịch khi hàng chưa giao tới người mua và chưa xử lý hàng hoàn',
+  );
+
+  const thoiGianHienTai = await coSoDuLieu.thoiGianHienTai();
+  const giayTreo = Math.max(
+    0,
+    Math.floor(
+      (thoiGian.doiThanhNgay(thoiGianHienTai).getTime() -
+        thoiGian.doiThanhNgay(tranhChap.ngay_mo).getTime()) /
+        1000,
+    ),
+  );
+  const keoDai = (han) => (han ? thoiGian.congGiay(han, giayTreo) : han);
+
+  await khoBanGhi.capNhat('don_hang', donHang.id, {
+    trang_thai: donHang.ngay_gui_hang ? 'DA_GUI_HANG' : 'CHO_GUI_HANG',
+    han_nguoi_ban_gui_hang: keoDai(donHang.han_nguoi_ban_gui_hang),
+    moc_khieu_nai_chua_nhan: keoDai(donHang.moc_khieu_nai_chua_nhan),
+  });
+  await khoBanGhi.capNhat('tranh_chap', tranhChap.id, {
+    trang_thai: 'GIAI_QUYET_CHO_NGUOI_BAN',
+    so_tien_hoan: '0.00',
+    ket_qua_xu_ly: giaiThich,
+    nguoi_xu_ly_id: quanTri.id,
+    ngay_giai_quyet: thoiGianHienTai,
+  });
+
+  await ghiNhatKy(quanTri.id, 'GIAI_QUYET_TRANH_CHAP', 'tranh_chap', tranhChap.id, {
+    ket_qua: 'TIEP_TUC',
+    so_tien_hoan: '0.00',
+    so_tien_giai_ngan: '0.00',
+  });
+
+  for (const nguoiDungId of [donHang.nguoi_mua_id, donHang.nguoi_ban_id]) {
+    await taoThongBao(
+      nguoiDungId,
+      'GIAI_QUYET_TRANH_CHAP',
+      'Giao dịch được tiếp tục',
+      'Admin không chấp nhận yêu cầu; đơn quay lại bước giao hàng, tiền vẫn được giữ trung gian.',
+      `/disputes/${tranhChap.id}`,
+    );
+  }
+
+  return chiTiet(quanTri, tranhChap.id);
 }
 
 export { chiTiet, mo, phanHoiNguoiBan, themBangChung, tiepNhan, giaiQuyet };

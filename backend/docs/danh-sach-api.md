@@ -715,6 +715,12 @@ Quyền: QUAN_TRI. Chỉ sau khi Admin đã tiếp nhận hồ sơ (`POST /admin
 }
 ```
 
+`ket_qua` nhận một trong ba giá trị:
+
+- `NGUOI_MUA`: hoàn toàn bộ tiền đang giữ và hủy đơn. Cần hồ sơ xử lý hàng đã kiểm kê (hoặc ghi nhận thất lạc). Đơn trung tâm gửi mà hàng chưa rời trung tâm: khởi tạo xử lý hàng rồi kiểm kê trước khi hoàn.
+- `NGUOI_BAN`: giải ngân toàn bộ và hoàn tất đơn. Chỉ khi hàng đã giao tới người mua (hoặc đã giao lại sau thu hồi).
+- `TIEP_TUC`: không chấp nhận yêu cầu, đơn tiếp tục. Chỉ khi hàng chưa giao tới người mua và chưa có hồ sơ xử lý hàng. Đơn quay về `CHO_GUI_HANG` (chưa gửi) hoặc `DA_GUI_HANG` (đã gửi), tiền vẫn giữ trung gian. Hạn người bán gửi hàng và mốc khiếu nại chưa nhận được cộng thêm thời gian hồ sơ bị treo. Không kèm `so_tien_hoan` khác 0. Hồ sơ chuyển `GIAI_QUYET_CHO_NGUOI_BAN` với số tiền hoàn 0.
+
 ### POST /orders/:id/reviews — Đánh giá bên còn lại sau hoàn thành
 
 Quyền: Đăng nhập; kiểm tra quyền sở hữu theo thao tác.

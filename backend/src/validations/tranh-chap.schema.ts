@@ -20,7 +20,7 @@ export const bangChungSchema = z.strictObject({
   mo_ta: vanBanTuyChon(500),
 });
 export const giaiQuyetSchema = z.strictObject({
-  ket_qua: z.enum(['NGUOI_MUA', 'NGUOI_BAN']),
+  ket_qua: z.enum(['NGUOI_MUA', 'NGUOI_BAN', 'TIEP_TUC']),
   so_tien_hoan: soTien.nullish(),
   ket_qua_xu_ly: vanBan(20000, 'Kết quả xử lý'),
 });

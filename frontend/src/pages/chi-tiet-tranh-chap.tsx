@@ -19,6 +19,9 @@ function NoiDungTranhChap({ hoSo }: { hoSo: ChiTietTranhChap }) {
   const { message } = App.useApp();
   const quanTri = nguoiDung?.vai_tro === 'QUAN_TRI';
   const dangMo = tranhChapDangMo(hoSo.trang_thai);
+  // Hàng chưa tới người mua (yêu cầu hủy trước/đang giao): không giải ngân được, chỉ hoàn
+  // cho người mua hoặc cho đơn tiếp tục; khớp điều kiện Backend.
+  const chuaGiaoToiNguoiMua = !!don.data && !don.data.ngay_giao_hang && !don.data.xu_ly_hang;
   const laNguoiBan =
     nguoiDung?.vai_tro === 'NGUOI_DUNG' && String(nguoiDung.id) === String(don.data?.nguoi_ban_id);
   const hoSoKiemDinh = hoSo.ho_so_kiem_dinh;
@@ -164,7 +167,10 @@ function NoiDungTranhChap({ hoSo }: { hoSo: ChiTietTranhChap }) {
                     />
                   )}
                   {hoSo.trang_thai === 'QUAN_TRI_DANG_XU_LY' && (
-                    <BieuMauThaoTac<{ ket_qua: 'NGUOI_MUA' | 'NGUOI_BAN'; ket_qua_xu_ly: string }>
+                    <BieuMauThaoTac<{
+                      ket_qua: 'NGUOI_MUA' | 'NGUOI_BAN' | 'TIEP_TUC';
+                      ket_qua_xu_ly: string;
+                    }>
                       ten="Ra quyết định xử lý"
                       xacNhan={(duLieu) => (
                         <>
@@ -173,7 +179,9 @@ function NoiDungTranhChap({ hoSo }: { hoSo: ChiTietTranhChap }) {
                             title={
                               duLieu.ket_qua === 'NGUOI_MUA'
                                 ? 'Hoàn toàn bộ cho người mua và hủy đơn'
-                                : 'Giải ngân toàn bộ cho người bán và hoàn tất đơn'
+                                : duLieu.ket_qua === 'TIEP_TUC'
+                                  ? 'Không chấp nhận yêu cầu, đơn quay lại bước giao hàng'
+                                  : 'Giải ngân toàn bộ cho người bán và hoàn tất đơn'
                             }
                           />
                           <p>
@@ -197,7 +205,19 @@ function NoiDungTranhChap({ hoSo }: { hoSo: ChiTietTranhChap }) {
                         <Select
                           options={[
                             { value: 'NGUOI_MUA', label: 'Hoàn toàn bộ cho người mua' },
-                            { value: 'NGUOI_BAN', label: 'Giải ngân toàn bộ cho người bán' },
+                            ...(chuaGiaoToiNguoiMua
+                              ? [
+                                  {
+                                    value: 'TIEP_TUC',
+                                    label: 'Không chấp nhận yêu cầu, tiếp tục giao dịch',
+                                  },
+                                ]
+                              : [
+                                  {
+                                    value: 'NGUOI_BAN',
+                                    label: 'Giải ngân toàn bộ cho người bán',
+                                  },
+                                ]),
                           ]}
                         />
                       </Form.Item>
