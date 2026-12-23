@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Alert, App, Button, Form, Input, Select } from 'antd';
+import ChonTepKiemDinh from './chon-tep-kiem-dinh';
 import { TepRiengTu } from './dung-chung';
 import { taiTep, loiDeDoc } from '../services/api';
 import { xuLyHoSo, lamMoiDuyetVaKiemDinh } from '../services/kiem-dinh';
@@ -96,37 +97,17 @@ export default function TepKiemDinh({
           <Form.Item name="loai_tep" label="Loại hồ sơ" rules={[{ required: true }]}>
             <Select options={cacLoai.map((value) => ({ value, label: nhan(value) }))} />
           </Form.Item>
-          <label className="chon-tep-kiem-dinh">
-            <span>{tep ? `Đã chọn: ${tep.name} · Chọn lại` : '+ Chọn ảnh hoặc PDF'}</span>
-            <small>JPG, PNG, WebP hoặc PDF · tối đa 10 MB</small>
-            <input
-              key={lanChon}
-              aria-label="Chọn tệp kiểm định"
-              type="file"
-              accept="image/png,image/jpeg,image/webp,application/pdf"
-              disabled={dangBan}
-              onChange={(suKien) => {
-                const moi = suKien.target.files?.[0];
-
-                datTep(undefined);
-                datDuongDan('');
-                datLoi('');
-                if (!moi) {
-                  return;
-                }
-                if (
-                  moi.size > 10 * 1024 * 1024 ||
-                  !['image/png', 'image/jpeg', 'image/webp', 'application/pdf'].includes(moi.type)
-                ) {
-                  datLoi('Chỉ nhận JPG, PNG, WebP hoặc PDF, tối đa 10 MB.');
-                  suKien.target.value = '';
-
-                  return;
-                }
-                datTep(moi);
-              }}
-            />
-          </label>
+          <ChonTepKiemDinh
+            key={lanChon}
+            tep={tep}
+            nhan="Chọn tệp kiểm định"
+            disabled={dangBan}
+            chon={(moi) => {
+              datTep(moi);
+              datDuongDan('');
+              datLoi('');
+            }}
+          />
           <Form.Item name="mo_ta" label="Mô tả tệp">
             <Input.TextArea maxLength={500} rows={2} />
           </Form.Item>

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Alert, Button, Descriptions, Steps } from 'antd';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ChoDuLieu, TieuDe, TrangThai } from '../components/dung-chung';
 import ThaoTacKiemDinh from '../components/thao-tac-kiem-dinh';
 import TepKiemDinh from '../components/tep-kiem-dinh';
@@ -9,6 +9,7 @@ import type { HoSoKiemDinh } from '../types/kiem-dinh';
 import { ngayGio, nhan } from '../utils/dinh-dang';
 
 function NoiDungHoSo({ hoSo, quanTri }: { hoSo: HoSoKiemDinh; quanTri: boolean }) {
+  const diDen = useNavigate();
   const [dangBan, datDangBan] = useState(false);
   const goc = quanTri ? '/quan-tri' : '/nguoi-ban';
   const buoc =
@@ -59,7 +60,30 @@ function NoiDungHoSo({ hoSo, quanTri }: { hoSo: HoSoKiemDinh; quanTri: boolean }
             type="success"
             showIcon
             title="Kiểm định đạt, hàng đang được trung tâm giữ"
-            description="Cần duyệt nội dung sản phẩm trước khi tạo phiên đấu giá."
+            description={
+              hoSo.trang_thai_duyet_san_pham === 'DA_DUYET'
+                ? 'Sản phẩm đã được duyệt để đấu giá.'
+                : 'Cần duyệt nội dung sản phẩm trước khi tạo phiên đấu giá.'
+            }
+            action={
+              quanTri && hoSo.trang_thai_duyet_san_pham === 'CHO_XU_LY' ? (
+                <Button
+                  type="primary"
+                  onClick={() => diDen(`/quan-tri/san-pham/${hoSo.san_pham_id}`)}
+                >
+                  Xem và duyệt sản phẩm
+                </Button>
+              ) : !quanTri &&
+                hoSo.trang_thai_duyet_san_pham === 'DA_DUYET' &&
+                hoSo.co_the_cap_nhat ? (
+                <Button
+                  type="primary"
+                  onClick={() => diDen(`/nguoi-ban/phien/moi?san_pham_id=${hoSo.san_pham_id}`)}
+                >
+                  Tạo phiên đấu giá
+                </Button>
+              ) : undefined
+            }
           />
         )}
       </section>

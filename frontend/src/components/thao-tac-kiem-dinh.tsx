@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { Alert, App, Button, Form, Input, InputNumber, Modal, Select } from 'antd';
 import dayjs from 'dayjs';
-import { xuLyHoSo, lamMoiDuyetVaKiemDinh } from '../services/kiem-dinh';
-import { loiDeDoc } from '../services/api';
+import ChonTepKiemDinh from './chon-tep-kiem-dinh';
+import { ganTepHoSo, lamMoiDuyetVaKiemDinh, xuLyHoSo } from '../services/kiem-dinh';
+import { loiDeDoc, taiTep } from '../services/api';
 import type { BanGhi } from '../types/du-lieu';
 import type { HoSoKiemDinh } from '../types/kiem-dinh';
 import { mocThoiGian, nhan } from '../utils/dinh-dang';
@@ -22,7 +24,21 @@ const tenThaoTac: Record<string, string> = {
   return: 'Ghi nhận trả người bán',
 };
 
-function TruongKiemDinh({ thaoTac, hoSo }: { thaoTac: string; hoSo: HoSoKiemDinh }) {
+// Loại tệp gửi kèm ngay trong biểu mẫu của từng bước.
+const tepTheoBuoc: Record<string, string> = {
+  received: 'BIEN_BAN_TIEP_NHAN',
+  result: 'BAO_CAO_KIEM_DINH',
+};
+
+function TruongKiemDinh({
+  thaoTac,
+  hoSo,
+  oTep,
+}: {
+  thaoTac: string;
+  hoSo: HoSoKiemDinh;
+  oTep: ReactNode;
+}) {
   if (thaoTac === 'shipping') {
     return (
       <>
@@ -77,10 +93,7 @@ function TruongKiemDinh({ thaoTac, hoSo }: { thaoTac: string; hoSo: HoSoKiemDinh
         <Form.Item name="ghi_chu" label="Ghi chú tiếp nhận">
           <Input.TextArea rows={2} maxLength={5000} />
         </Form.Item>
-        <Alert
-          type="info"
-          title="Sau khi tiếp nhận, hãy đính kèm biên bản và ảnh trong phần Tệp hồ sơ."
-        />
+        {oTep}
       </>
     );
   }
@@ -90,9 +103,10 @@ function TruongKiemDinh({ thaoTac, hoSo }: { thaoTac: string; hoSo: HoSoKiemDinh
         <Alert
           type="warning"
           showIcon
-          title="Kết quả phải khớp báo cáo đã đính kèm"
+          title="Kết quả phải khớp báo cáo đính kèm"
           description="Ghi đạt sẽ chuyển hàng sang lưu giữ tại trung tâm. Sản phẩm vẫn cần Admin duyệt nội dung; thay kết quả có thể đưa sản phẩm về chờ duyệt."
         />
+        {oTep}
         <Form.Item name="ket_qua" label="Kết quả" rules={batBuoc}>
           <Select
             options={['DAT', 'KHONG_DAT', 'CAN_BO_SUNG'].map((value) => ({
@@ -153,11 +167,16 @@ export default function ThaoTacKiemDinh({
   dangBan: boolean;
   datDangBan: (giaTri: boolean) => void;
 }) {
-  const { message, modal } = App.useApp();
+  const { message } = App.useApp();
+  const [bieuMau] = Form.useForm<BanGhi>();
   const [thaoTac, datThaoTac] = useState('');
   const [loi, datLoi] = useState('');
+  const [tep, datTep] = useState<File>();
+  // Giữ đường dẫn đã tải để lần thử lại không tải trùng tệp.
+  const [duongDanTep, datDuongDanTep] = useState('');
   const coBaoCao = hoSo.tep_dinh_kem.some((tep) => tep.loai_tep === 'BAO_CAO_KIEM_DINH');
   const sanPhamChoDuyet = hoSo.trang_thai_duyet_san_pham === 'CHO_XU_LY';
+  const daCoKetQua = ['DANG_LUU_GIU', 'KIEM_DINH_KHONG_DAT'].includes(hoSo.trang_thai);
   const cacThaoTac: string[] = [];
   // Mỗi bước chỉ mở khi bước trước đã xong; khớp với điều kiện kiểm ở backend.
   let choBuocTruoc = '';
@@ -190,10 +209,35 @@ export default function ThaoTacKiemDinh({
     }
   }
 
+  function mo(ten: string) {
+    datLoi('');
+    datTep(undefined);
+    datDuongDanTep('');
+    datThaoTac(ten);
+  }
+
   async function luu(ten: string, duLieu: BanGhi = {}) {
+    if (ten === 'result' && !coBaoCao && !tep) {
+      datLoi('Hãy chọn báo cáo kiểm định trước khi ghi kết quả.');
+
+      return;
+    }
+
     datDangBan(true);
     datLoi('');
+
+    let daTiepNhan = false;
+
     try {
+      const url = tep ? duongDanTep || (await taiTep(tep, 'inspection')) : '';
+
+      datDuongDanTep(url);
+
+      // Báo cáo phải có trong hồ sơ trước khi ghi kết quả; biên bản chỉ gắn được sau khi tiếp nhận.
+      if (url && ten === 'result') {
+        await ganTepHoSo(hoSo.id, tepTheoBuoc.result, url);
+      }
+
       const noiDung =
         ten === 'result'
           ? {
@@ -203,11 +247,24 @@ export default function ThaoTacKiemDinh({
           : duLieu;
 
       await xuLyHoSo(hoSo.id, ten, noiDung);
+      daTiepNhan = ten === 'received';
+      if (url && ten === 'received') {
+        await ganTepHoSo(hoSo.id, tepTheoBuoc.received, url);
+      }
       datThaoTac('');
       message.success('Đã cập nhật hồ sơ kiểm định');
       await lamMoiDuyetVaKiemDinh();
     } catch (loi) {
-      datLoi(loiDeDoc(loi));
+      if (daTiepNhan) {
+        // Hàng đã ghi nhận xong, chỉ thiếu biên bản: không bắt tiếp nhận lại.
+        datThaoTac('');
+        datLoi(
+          `Đã tiếp nhận hàng nhưng chưa gắn được biên bản: ${loiDeDoc(loi)} Hãy gắn lại ở phần Tệp hồ sơ.`,
+        );
+      } else {
+        datLoi(loiDeDoc(loi));
+      }
+      await lamMoiDuyetVaKiemDinh();
     } finally {
       datDangBan(false);
     }
@@ -230,31 +287,15 @@ export default function ThaoTacKiemDinh({
             {cacThaoTac.map((ten) => (
               <Button
                 key={ten}
-                type={ten === 'return' ? 'default' : 'primary'}
+                type={ten === 'return' || (ten === 'result' && daCoKetQua) ? 'default' : 'primary'}
                 danger={ten === 'return'}
-                disabled={dangBan || (ten === 'result' && !coBaoCao)}
-                onClick={() => {
-                  datLoi('');
-                  if (ten === 'start') {
-                    modal.confirm({
-                      title: 'Bắt đầu kiểm định?',
-                      content: 'Xác nhận trung tâm đã tiếp nhận đúng sản phẩm.',
-                      okText: 'Bắt đầu',
-                      cancelText: 'Quay lại',
-                      onOk: () => luu('start'),
-                    });
-                  } else {
-                    datThaoTac(ten);
-                  }
-                }}
+                disabled={dangBan}
+                onClick={() => (ten === 'start' ? void luu('start') : mo(ten))}
               >
-                {tenThaoTac[ten]}
+                {ten === 'result' && daCoKetQua ? 'Đính chính kết quả' : tenThaoTac[ten]}
               </Button>
             ))}
           </div>
-          {cacThaoTac.includes('result') && !coBaoCao && (
-            <p className="chu-mo">Cần đính kèm báo cáo kiểm định trước khi ghi kết quả.</p>
-          )}
           {choBuocTruoc && <Alert type="info" showIcon title={choBuocTruoc} />}
           {!cacThaoTac.length && !choBuocTruoc && (
             <p className="chu-mo">Theo dõi cập nhật của trung tâm trong hồ sơ này.</p>
@@ -273,9 +314,12 @@ export default function ThaoTacKiemDinh({
       >
         <Form
           key={thaoTac}
+          form={bieuMau}
           layout="vertical"
           disabled={dangBan}
-          onFinish={(duLieu) => luu(thaoTac, duLieu)}
+          onFinish={(duLieu) =>
+            luu(thaoTac, thaoTac === 'received' ? { ...duLieu, bat_dau_ngay: true } : duLieu)
+          }
           initialValues={
             thaoTac === 'result'
               ? {
@@ -291,18 +335,54 @@ export default function ThaoTacKiemDinh({
               : undefined
           }
         >
-          <TruongKiemDinh thaoTac={thaoTac} hoSo={hoSo} />
+          <TruongKiemDinh
+            thaoTac={thaoTac}
+            hoSo={hoSo}
+            oTep={
+              <ChonTepKiemDinh
+                tep={tep}
+                nhan={thaoTac === 'result' ? 'Chọn báo cáo kiểm định' : 'Chọn biên bản tiếp nhận'}
+                loiNhac={
+                  thaoTac === 'result'
+                    ? coBaoCao
+                      ? '+ Thêm báo cáo mới (hồ sơ đã có báo cáo)'
+                      : '+ Chọn báo cáo kiểm định (bắt buộc)'
+                    : '+ Đính kèm biên bản hoặc ảnh tiếp nhận (nếu có)'
+                }
+                disabled={dangBan}
+                chon={(moi) => {
+                  datTep(moi);
+                  datDuongDanTep('');
+                  datLoi('');
+                }}
+              />
+            }
+          />
           {loi && <Alert type="error" showIcon title={loi} />}
-          <Button
-            className="nut-luu-kiem-dinh"
-            type="primary"
-            danger={thaoTac === 'return'}
-            htmlType="submit"
-            loading={dangBan}
-            disabled={!hoSo.co_the_cap_nhat}
-          >
-            Xác nhận lưu hồ sơ
-          </Button>
+          <div className="cac-nut-kiem-dinh nut-luu-kiem-dinh">
+            <Button
+              type="primary"
+              danger={thaoTac === 'return'}
+              htmlType="submit"
+              loading={dangBan}
+              disabled={!hoSo.co_the_cap_nhat}
+            >
+              {thaoTac === 'received' ? 'Tiếp nhận và bắt đầu kiểm định' : 'Xác nhận lưu hồ sơ'}
+            </Button>
+            {thaoTac === 'received' && (
+              <Button
+                disabled={dangBan || !hoSo.co_the_cap_nhat}
+                onClick={() =>
+                  void bieuMau
+                    .validateFields()
+                    .then((duLieu) => luu('received', duLieu))
+                    .catch(() => undefined)
+                }
+              >
+                Chỉ tiếp nhận, kiểm định sau
+              </Button>
+            )}
+          </div>
         </Form>
       </Modal>
     </section>

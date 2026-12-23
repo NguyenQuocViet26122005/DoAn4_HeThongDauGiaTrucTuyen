@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Button, Form, Input, Select, Tabs } from 'antd';
 import OTimKiem from '../components/o-tim-kiem';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ChoDuLieu, PhanTrang, TieuDe, TrangThai } from '../components/dung-chung';
 import BieuMauThaoTac from '../components/bieu-mau-thao-tac';
 import { useDanhSachDuLieu } from '../hooks/su-dung-du-lieu';
@@ -201,6 +201,8 @@ function YeuCauHuyPhien() {
 }
 
 export default function QuanLyPhien() {
+  const [thamSo, datThamSo] = useSearchParams();
+
   return (
     <>
       <TieuDe
@@ -208,6 +210,8 @@ export default function QuanLyPhien() {
         moTa="Phiên tiếp tục hoạt động cho đến khi có quyết định duyệt hủy."
       />
       <Tabs
+        activeKey={thamSo.get('tab') === 'huy' ? 'huy' : 'phien'}
+        onChange={(tab) => datThamSo(tab === 'huy' ? { tab } : {}, { replace: true })}
         items={[
           {
             key: 'phien',

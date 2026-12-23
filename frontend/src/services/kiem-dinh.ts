@@ -20,6 +20,11 @@ export function moHoSo(sanPhamId: string) {
   return gui<HoSoKiemDinh>(`/admin/products/${sanPhamId}/inspections`);
 }
 
+// Gắn lại cùng đường dẫn vào cùng hồ sơ không tạo bản trùng, nên thử lại an toàn.
+export function ganTepHoSo(id: string, loaiTep: string, duongDan: string) {
+  return xuLyHoSo(id, 'files', { loai_tep: loaiTep, duong_dan_tep: duongDan });
+}
+
 export function xuLyHoSo(id: string, thaoTac: string, noiDung: unknown = {}) {
   const duongDan = thaoTac === 'shipping' ? '/inspections' : '/admin/inspections';
 

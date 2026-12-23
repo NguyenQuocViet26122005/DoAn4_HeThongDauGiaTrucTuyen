@@ -13,7 +13,7 @@ import {
 } from '../validations/kiem-dinh.schema';
 import { baoDam, batBuocTonTai, cungId } from '../utils/loi';
 import { chonTruong } from '../utils/du-lieu-cong-khai';
-import { ghiNhatKy, taoThongBao } from './nhat-ky-thong-bao';
+import { baoViecQuanTri, ghiNhatKy, taoThongBao } from './nhat-ky-thong-bao';
 import { kiemTraTepSoHuu } from './tai-tep';
 import thoiGian = require('../utils/thoi-gian');
 
@@ -135,6 +135,13 @@ async function guiTrungTam(nguoiDung: NguoiDungDangNhap, id, duLieuNhap: unknown
 
     await ghiNhatKy(nguoiDung.id, 'GUI_HANG_KIEM_DINH', 'kiem_dinh_san_pham', id);
 
+    await baoViecQuanTri(
+      'HANG_DANG_DEN_TRUNG_TAM',
+      'Hàng kiểm định đang đến trung tâm',
+      `${dauVao.don_vi_van_chuyen} · ${dauVao.ma_van_don}. Tiếp nhận khi hàng đến nơi.`,
+      `/inspections/${id}`,
+    );
+
     return khoBanGhi.layTheoId('kiem_dinh_san_pham', id);
   });
 }
@@ -145,7 +152,7 @@ async function nhanHang(nguoiDung: NguoiDungDangNhap, id, duLieuNhap: unknown) {
   const dauVao = kiemTra.docSchema(tiepNhanSchema, duLieuNhap);
 
   return coSoDuLieu.giaoDich(async () => {
-    const { hoSo } = await khoaHoSo(id);
+    const { hoSo, sanPham } = await khoaHoSo(id);
 
     // Tiếp nhận chỉ sau khi người bán đã khai báo gửi hàng (đơn vị vận chuyển, mã vận đơn).
     baoDam(
@@ -173,8 +180,32 @@ async function nhanHang(nguoiDung: NguoiDungDangNhap, id, duLieuNhap: unknown) {
 
     await ghiNhatKy(nguoiDung.id, 'XAC_NHAN_TRUNG_TAM_NHAN_HANG', 'kiem_dinh_san_pham', id);
 
+    if (dauVao.bat_dau_ngay) {
+      await ghiBatDau(nguoiDung, id);
+    }
+
+    await taoThongBao(
+      sanPham.nguoi_ban_id,
+      'TRUNG_TAM_DA_NHAN_HANG',
+      'Trung tâm đã nhận hàng',
+      dauVao.bat_dau_ngay
+        ? 'Hàng đã đến nơi và đang được kiểm định.'
+        : 'Hàng đã đến nơi, đang chờ kiểm định.',
+      `/inspections/${id}`,
+    );
+
     return khoBanGhi.layTheoId('kiem_dinh_san_pham', id);
   });
+}
+
+// Gọi trong transaction, sau khi đã khóa hồ sơ và kiểm tra bước hiện tại.
+async function ghiBatDau(nguoiDung: NguoiDungDangNhap, id) {
+  await khoBanGhi.capNhat('kiem_dinh_san_pham', id, {
+    trang_thai: 'DANG_KIEM_DINH',
+    nguoi_cap_nhat_id: nguoiDung.id,
+  });
+
+  await ghiNhatKy(nguoiDung.id, 'BAT_DAU_KIEM_DINH', 'kiem_dinh_san_pham', id);
 }
 
 async function batDau(nguoiDung: NguoiDungDangNhap, id) {
@@ -189,12 +220,7 @@ async function batDau(nguoiDung: NguoiDungDangNhap, id) {
       'Chưa đủ điều kiện bắt đầu kiểm định',
     );
 
-    await khoBanGhi.capNhat('kiem_dinh_san_pham', id, {
-      trang_thai: 'DANG_KIEM_DINH',
-      nguoi_cap_nhat_id: nguoiDung.id,
-    });
-
-    await ghiNhatKy(nguoiDung.id, 'BAT_DAU_KIEM_DINH', 'kiem_dinh_san_pham', id);
+    await ghiBatDau(nguoiDung, id);
 
     return khoBanGhi.layTheoId('kiem_dinh_san_pham', id);
   });
@@ -350,6 +376,13 @@ async function traNguoiBan(nguoiDung: NguoiDungDangNhap, id, duLieuNhap: unknown
     await ghiNhatKy(nguoiDung.id, 'TRA_HANG_KIEM_DINH', 'kiem_dinh_san_pham', id, {
       ly_do: dauVao.ly_do,
     });
+    await taoThongBao(
+      sanPham.nguoi_ban_id,
+      'TRUNG_TAM_TRA_HANG',
+      'Trung tâm đã trả hàng cho bạn',
+      'Xem lý do trong hồ sơ kiểm định để chuẩn bị cho lần sau.',
+      `/inspections/${id}`,
+    );
 
     return khoBanGhi.layTheoId('kiem_dinh_san_pham', id);
   });

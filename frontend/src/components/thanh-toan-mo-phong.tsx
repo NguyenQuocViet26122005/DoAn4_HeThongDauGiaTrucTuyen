@@ -19,6 +19,7 @@ export default function ThanhToanMoPhong({
   daXuLy,
   onLanCho,
   truocKhiGui,
+  anKhiKhoa = false,
 }: {
   nguoiDungId: string;
   doiTuongId: string;
@@ -30,6 +31,8 @@ export default function ThanhToanMoPhong({
   onLanCho?: (dangCho: boolean) => void;
   // Bước bắt buộc trước lần thanh toán mới (ví dụ tự đăng ký tham gia trước khi trả cọc).
   truocKhiGui?: () => Promise<unknown>;
+  // Không còn khoản phải trả thì ẩn nút; lần thanh toán dở vẫn hiện để kiểm tra lại.
+  anKhiKhoa?: boolean;
 }) {
   const tenLuu = tenLanThanhToan(nguoiDungId, doiTuongId, loai);
   const [banDau] = useState(() => {
@@ -100,6 +103,10 @@ export default function ThanhToanMoPhong({
       dangXuLy.current = false;
       datDangGui(false);
     }
+  }
+
+  if (anKhiKhoa && khoa && !lan && !banDau.loi) {
+    return null;
   }
 
   return (

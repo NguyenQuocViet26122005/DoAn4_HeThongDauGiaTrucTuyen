@@ -11,6 +11,8 @@ export const tiepNhanSchema = z.strictObject({
   serial_khi_nhan: vanBanTuyChon(150),
   so_kien: z.number().int().min(1).max(1000),
   ghi_chu: vanBanTuyChon(5000),
+  // Trung tâm kiểm định ngay khi nhận: ghi cả hai mốc trong một lần gửi.
+  bat_dau_ngay: z.boolean().optional(),
 });
 
 export const ketQuaKiemDinhSchema = z.strictObject({

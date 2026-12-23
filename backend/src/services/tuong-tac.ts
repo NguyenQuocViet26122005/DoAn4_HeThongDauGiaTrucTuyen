@@ -10,7 +10,7 @@ import khoDuLieu = require('../repositories/tuong-tac');
 import cacDonHang = require('../repositories/don-hang');
 import cacNguoiDung = require('../repositories/nguoi-dung');
 import cacPhienDauGia = require('../repositories/dau-gia');
-import { ghiNhatKy, taoThongBao } from './nhat-ky-thong-bao';
+import { baoViecQuanTri, ghiNhatKy, taoThongBao } from './nhat-ky-thong-bao';
 import cauHinhNghiepVu = require('./cau-hinh');
 import kiemTra = require('../validations/du-lieu-dau-vao');
 import { baoDam, batBuocTonTai, cungId } from '../utils/loi';
@@ -119,6 +119,13 @@ async function baoCaoSanPham(nguoiDung: NguoiDungDangNhap, phienId, duLieuNhap: 
       san_pham_id: sanPham.id,
       loai_bao_cao: lyDo,
     });
+
+    await baoViecQuanTri(
+      'BAO_CAO_CHO_XU_LY',
+      `Có báo cáo sản phẩm ở phiên #${phien.id}`,
+      nhanLyDo,
+      '/admin/violations',
+    );
 
     return khoBanGhi.layTheoId('vi_pham', id);
   });

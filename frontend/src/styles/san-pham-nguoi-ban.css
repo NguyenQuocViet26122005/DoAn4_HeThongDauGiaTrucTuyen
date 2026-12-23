@@ -67,7 +67,7 @@
   font-size: 12px;
 }
 .hanh-dong-san-pham-ban a,
-.kiem-tra-gui-duyet > a {
+.kiem-tra-gui-duyet > a:not(.nut-vang) {
   color: var(--vang);
 }
 .bien-tap-san-pham > .ant-alert {
@@ -124,10 +124,10 @@
   margin-bottom: 10px;
 }
 .kiem-tra-gui-duyet p,
-.kiem-tra-gui-duyet > a {
+.kiem-tra-gui-duyet > a:not(.nut-vang) {
   font-size: 12px;
 }
-.kiem-tra-gui-duyet > a {
+.kiem-tra-gui-duyet > a:not(.nut-vang) {
   display: block;
   margin-top: 24px;
 }
@@ -183,7 +183,15 @@
   padding: 14px 0;
   border-bottom: 1px solid var(--vien);
 }
+.tep-cho-tai img {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  object-fit: cover;
+  border-radius: 4px;
+}
 .tep-cho-tai span {
+  flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -234,4 +242,7 @@
   .bien-tap-san-pham .tam-noi-dung {
     padding: 20px;
   }
+}
+.kiem-tra-gui-duyet > .nut-vang {
+  margin-block: 8px 20px;
 }

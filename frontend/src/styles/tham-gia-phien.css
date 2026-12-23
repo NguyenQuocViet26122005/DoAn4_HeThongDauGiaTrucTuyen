@@ -69,3 +69,9 @@
     grid-template-columns: 1fr;
   }
 }
+.muc-dat-nhanh {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}

@@ -12,6 +12,9 @@ test('Liên kết thông báo đúng khu vực, chặn URL ngoài và đường 
   assert.equal(lienKetThongBao('/auctions/5', false, true), '/nguoi-ban/phien/5');
   assert.equal(lienKetThongBao('/auctions/5'), '/phien/5');
   assert.equal(lienKetThongBao('/orders/12', true, true), '/quan-tri/don-hang/12');
+  assert.equal(lienKetThongBao('/admin/verifications', true), '/quan-tri/xac-minh');
+  assert.equal(lienKetThongBao('/admin/auctions', true), '/quan-tri/phien?tab=huy');
+  assert.equal(lienKetThongBao('/admin/verifications'), null);
   for (const url of [
     'https://example.com',
     '//example.com',

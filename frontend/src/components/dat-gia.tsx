@@ -36,6 +36,27 @@ function mucGoiY(phien: Phien, cacBuoc: BuocGia[] = [], mucCu?: string | null, d
   return daDat && chung ? Math.max(daDat, chung) : (daDat ?? chung);
 }
 
+// Vài mức hợp lệ để chọn nhanh: mức tối thiểu và cao hơn 2, 5 bước giá.
+function cacMucNhanh(cacBuoc: BuocGia[] = [], toiThieu?: number) {
+  if (!toiThieu) {
+    return [];
+  }
+
+  const buoc = cacBuoc.find(
+    (b) => toiThieu >= Number(b.gia_tu) && (b.gia_den == null || toiThieu <= Number(b.gia_den)),
+  );
+  const tang = Number(buoc?.muc_tang_gia ?? 0);
+
+  if (!tang) {
+    return [toiThieu];
+  }
+
+  // Mức cao hơn làm tròn theo bước giá để dễ đọc (người đã đặt có mức tối thiểu lẻ 1 đồng).
+  const tron = Math.ceil(toiThieu / tang) * tang;
+
+  return [toiThieu, tron + 2 * tang, tron + 5 * tang];
+}
+
 export default function DatGia({ phien, khoa }: { phien: Phien; khoa: boolean }) {
   const buocGia = useDuLieu<BuocGia[]>('/bid-increments');
   const nguoiDungId = usePhienDangNhap((s) => s.nguoiDung?.id);
@@ -128,6 +149,20 @@ export default function DatGia({ phien, khoa }: { phien: Phien; khoa: boolean })
         >
           <InputNumber min={1} max={9999999999999} precision={0} suffix="₫" autoComplete="off" />
         </Form.Item>
+        <div className="muc-dat-nhanh" role="group" aria-label="Chọn nhanh mức tối đa">
+          {cacMucNhanh(buocGia.data, toiThieu).map((muc) => (
+            <Button
+              key={muc}
+              size="small"
+              onClick={() => {
+                bieuMau.setFieldValue('muc_toi_da', muc);
+                void bieuMau.validateFields(['muc_toi_da']).catch(() => undefined);
+              }}
+            >
+              {tien(muc)}
+            </Button>
+          ))}
+        </div>
         <Button type="primary" htmlType="submit" block loading={dangGui}>
           Xem lại mức đặt
         </Button>

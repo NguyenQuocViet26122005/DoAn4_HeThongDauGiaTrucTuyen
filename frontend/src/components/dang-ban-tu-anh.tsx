@@ -19,7 +19,8 @@ export default function DangBanTuAnh({
   apDung,
 }: {
   disabled: boolean;
-  apDung: (giaTri: Partial<BieuMauSanPham>, phanHoi?: PhanHoiGoiY) => void;
+  // anhGoc: ảnh vừa dùng để gợi ý, khi người bán muốn dùng luôn làm ảnh sản phẩm.
+  apDung: (giaTri: Partial<BieuMauSanPham>, phanHoi?: PhanHoiGoiY, anhGoc?: File[]) => void;
 }) {
   const status = useDuLieu<{ ai_san_sang: boolean }>('/listing-support/status');
   const danhMuc = useDuLieu<DanhMuc[]>('/categories');
@@ -30,6 +31,7 @@ export default function DangBanTuAnh({
   const [ghiChu, datGhiChu] = useState('');
   const [dongY, datDongY] = useState(false);
   const [chon, datChon] = useState<string[]>([]);
+  const [dungAnh, datDungAnh] = useState(true);
   const [loi, datLoi] = useState('');
   const [dangTai, datDangTai] = useState(false);
   const thuocTinh = useDuLieu<ThuocTinhDanhMuc[]>(
@@ -110,6 +112,7 @@ export default function DangBanTuAnh({
                 datGoiY(undefined);
                 datDongY(false);
                 datChon([]);
+                datDungAnh(true);
               }}
             />
           </label>
@@ -192,6 +195,10 @@ export default function DangBanTuAnh({
                   <li key={i}>{t}</li>
                 ))}
               </ul>
+              <Checkbox checked={dungAnh} onChange={(e) => datDungAnh(e.target.checked)}>
+                Dùng luôn {files.length} ảnh gốc này làm ảnh sản phẩm (người mua sẽ thấy ảnh không
+                che chữ)
+              </Checkbox>
               <Button
                 type="primary"
                 disabled={
@@ -225,17 +232,20 @@ export default function DangBanTuAnh({
                     );
                     truongApDung.push(...thuocTinhChon.map((t) => `thuoc_tinh:${t.thuoc_tinh_id}`));
                   }
-                  apDung(d, maGoiY ? { ma_goi_y: maGoiY, truong: truongApDung } : undefined);
+                  apDung(
+                    d,
+                    maGoiY ? { ma_goi_y: maGoiY, truong: truongApDung } : undefined,
+                    dungAnh ? files : undefined,
+                  );
+                  // Đã chuyển sang ảnh sản phẩm thì không thêm lại ở lần gợi ý sau.
+                  datDungAnh(false);
                   datGoiY(undefined);
                   datMaGoiY(undefined);
                 }}
               >
                 Điền các trường đã chọn vào form
               </Button>
-              <small>
-                Chưa lưu hồ sơ hoặc gửi duyệt. Sau khi lưu, thêm ảnh gốc trong bước Hình ảnh sản
-                phẩm.
-              </small>
+              <small>Chưa lưu hồ sơ hoặc gửi duyệt.</small>
             </>
           )}
         </fieldset>

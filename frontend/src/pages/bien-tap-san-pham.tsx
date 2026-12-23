@@ -8,6 +8,7 @@ import AnhSanPhamNguoiBan from '../components/anh-san-pham-nguoi-ban';
 import DangBanTuAnh from '../components/dang-ban-tu-anh';
 import KiemDuyetNoiDung from '../components/kiem-duyet-tin';
 import { guiPhanHoiGoiY, raSoatTin, type PhanHoiGoiY } from '../services/ho-tro-dang-ban';
+import { useAnhCho, type TepCho } from '../hooks/su-dung-anh-cho';
 import { useDuLieu } from '../hooks/su-dung-du-lieu';
 import { usePhienDangNhap } from '../store/phien-dang-nhap';
 import { boNho, loiDeDoc } from '../services/api';
@@ -15,6 +16,64 @@ import { capNhatSanPham, guiDuyetSanPham, luuSanPham } from '../services/san-pha
 import type { DanhMuc, SanPham } from '../types/du-lieu';
 import type { BieuMauSanPham, ThuocTinhDanhMuc } from '../types/san-pham';
 import { nhan } from '../utils/dinh-dang';
+
+// Sản phẩm đã gửi đi: chỉ ra đúng một việc người bán cần làm tiếp, không để tự đi tìm.
+function BuocTiepTheo({ sanPham }: { sanPham: SanPham }) {
+  const hoSo = sanPham.kiem_dinh_moi_nhat;
+  const canGuiHang =
+    hoSo?.trang_thai === 'CHO_GUI_TRUNG_TAM' && sanPham.trang_thai_duyet === 'CHO_XU_LY';
+
+  return (
+    <>
+      <span className="nhan-nho">BƯỚC TIẾP THEO</span>
+      <h2>
+        {sanPham.co_the_tao_phien
+          ? 'Sẵn sàng đấu giá'
+          : canGuiHang
+            ? 'Gửi hàng đến trung tâm'
+            : 'Theo dõi sản phẩm'}
+      </h2>
+      {sanPham.co_the_tao_phien ? (
+        <>
+          <p>Sản phẩm đã được duyệt. Đặt giá khởi điểm và lịch để mở phiên.</p>
+          <Link className="nut-vang" to={`/nguoi-ban/phien/moi?san_pham_id=${sanPham.id}`}>
+            Tạo phiên đấu giá
+          </Link>
+        </>
+      ) : canGuiHang ? (
+        <>
+          <p>Gửi đúng món hàng rồi khai báo đơn vị vận chuyển và mã vận đơn.</p>
+          <Link className="nut-vang" to={`/nguoi-ban/kiem-dinh/${hoSo.id}`}>
+            Khai báo gửi hàng
+          </Link>
+        </>
+      ) : (
+        <p>{sanPham.ly_do_khong_tao_phien}</p>
+      )}
+      {hoSo && !canGuiHang && (
+        <p>
+          <Link className="link-vang" to={`/nguoi-ban/kiem-dinh/${hoSo.id}`}>
+            Hồ sơ kiểm định: {nhan(hoSo.trang_thai)} ↗
+          </Link>
+        </p>
+      )}
+      {sanPham.phien_lien_quan_id && (
+        <p>
+          <Link className="link-vang" to={`/nguoi-ban/phien/${sanPham.phien_lien_quan_id}`}>
+            Mở phiên #{sanPham.phien_lien_quan_id} ↗
+          </Link>
+        </p>
+      )}
+      {sanPham.don_hang_lien_quan_id && (
+        <p>
+          <Link className="link-vang" to={`/nguoi-ban/don-hang/${sanPham.don_hang_lien_quan_id}`}>
+            Mở đơn #{sanPham.don_hang_lien_quan_id} ↗
+          </Link>
+        </p>
+      )}
+    </>
+  );
+}
 
 function BieuMauBienTap({
   sanPham,
@@ -28,7 +87,7 @@ function BieuMauBienTap({
   const [bieuMau] = Form.useForm<BieuMauSanPham>();
   const [dangXuLy, datDangXuLy] = useState(false);
   const [chuaLuu, datChuaLuu] = useState(false);
-  const [soAnhCho, datSoAnhCho] = useState(0);
+  const anhCho = useAnhCho();
   const [loi, datLoi] = useState('');
   // Gợi ý AI đã điền vào form nhưng chưa lưu; gửi phản hồi sau khi lưu thành công.
   const [goiYChoLuu, datGoiYChoLuu] = useState<
@@ -42,16 +101,15 @@ function BieuMauBienTap({
     !!danhMucId,
   );
   const coTheSua = !sanPham || sanPham.co_the_sua === true;
-  const canLuu = chuaLuu || soAnhCho > 0 || dangXuLy;
+  const canLuu = chuaLuu || anhCho.tepCho.length > 0 || dangXuLy;
+  const coAnh = (sanPham?.hinh_anh.length ?? 0) + anhCho.tepCho.length > 0;
+  const giaTriThuocTinh = Form.useWatch('gia_tri', bieuMau);
   const batBuocKiemDinh =
     sanPham?.bat_buoc_kiem_dinh ||
     danhMuc.data?.find((muc) => String(muc.id) === String(danhMucId))?.yeu_cau_kiem_dinh;
+  // Xét theo giá trị đang nhập, vì gửi duyệt tự lưu trước.
   const thieuThuocTinh = thuocTinh.data?.filter(
-    (muc) =>
-      muc.bat_buoc &&
-      !sanPham?.thuoc_tinh.some(
-        (t) => String(t.thuoc_tinh_id) === String(muc.id) && t.gia_tri.trim(),
-      ),
+    (muc) => muc.bat_buoc && !String(giaTriThuocTinh?.[muc.id] ?? '').trim(),
   );
 
   useEffect(() => {
@@ -66,24 +124,79 @@ function BieuMauBienTap({
     return () => window.removeEventListener('beforeunload', canhBao);
   }, [canLuu]);
 
+  // Trang của sản phẩm mới mở sau khi lưu, nên lỗi ảnh phải hiện bằng thông báo nổi.
+  function baoAnhLoi(tenAnh: string[]) {
+    if (tenAnh.length) {
+      message.warning(`Chưa tải được ảnh: ${tenAnh.join(', ')}. Vui lòng chọn lại.`, 8);
+    }
+  }
+
+  async function taiAnh(danhSach: TepCho[]) {
+    if (!sanPham || !danhSach.length) {
+      return;
+    }
+    datDangXuLy(true);
+    try {
+      baoAnhLoi(await anhCho.taiLen(sanPham.id, danhSach));
+      await lamMoi();
+    } finally {
+      datDangXuLy(false);
+    }
+  }
+
+  // Sản phẩm đã lưu thì tải ảnh ngay; sản phẩm mới thì ảnh đi cùng lần lưu đầu tiên.
+  function themAnh(cacTep: File[]) {
+    void taiAnh(anhCho.chon(cacTep, sanPham?.hinh_anh.length ?? 0));
+  }
+
+  async function luuKemAnh(duLieu: BieuMauSanPham) {
+    const ketQua = await luuSanPham(sanPham?.id, duLieu, thuocTinh.data || []);
+
+    capNhatSanPham(ketQua);
+    datChuaLuu(false);
+    guiPhanHoiSauKhiLuu(ketQua.id, duLieu);
+
+    return ketQua.id;
+  }
+
+  async function taiAnhCho(id: string) {
+    if (!anhCho.tepCho.length) {
+      return true;
+    }
+
+    const chuaDuoc = await anhCho.taiLen(id, anhCho.tepCho);
+
+    await boNho.invalidateQueries({ queryKey: [`/products/${id}`] });
+    baoAnhLoi(chuaDuoc);
+
+    return !chuaDuoc.length;
+  }
+
+  // Sản phẩm mới đã có mã thì giữ khóa nút cho tới khi chuyển trang,
+  // để bấm nhanh lần nữa không tạo thêm một sản phẩm trùng.
+  function ketThucLuu(id?: string) {
+    if (!sanPham && id) {
+      diDen(`/nguoi-ban/san-pham/${id}`, { replace: true });
+    } else {
+      datDangXuLy(false);
+    }
+  }
+
   async function luu(duLieu: BieuMauSanPham) {
+    let id: string | undefined;
+
     datDangXuLy(true);
     datLoi('');
 
     try {
-      const ketQua = await luuSanPham(sanPham?.id, duLieu, thuocTinh.data || []);
-
-      capNhatSanPham(ketQua);
-      datChuaLuu(false);
-      message.success('Đã lưu bản nháp');
-      guiPhanHoiSauKhiLuu(ketQua.id, duLieu);
-      if (!sanPham) {
-        diDen(`/nguoi-ban/san-pham/${ketQua.id}`, { replace: true });
+      id = await luuKemAnh(duLieu);
+      if (await taiAnhCho(id)) {
+        message.success('Đã lưu bản nháp');
       }
     } catch (loi) {
       datLoi(loiDeDoc(loi));
     } finally {
-      datDangXuLy(false);
+      ketThucLuu(id);
     }
   }
 
@@ -110,15 +223,36 @@ function BieuMauBienTap({
     datGoiYChoLuu([]);
   }
 
+  // Một nút: lưu thay đổi, tải ảnh còn chờ, rà soát rồi mới hỏi xác nhận gửi.
   async function guiDuyet() {
-    if (!sanPham) {
+    let duLieu: BieuMauSanPham;
+
+    try {
+      duLieu = await bieuMau.validateFields();
+    } catch (loiNhap) {
+      const truong = (loiNhap as { errorFields?: { name: (string | number)[] }[] }).errorFields;
+
+      if (truong?.length) {
+        bieuMau.scrollToField(truong[0].name, { block: 'center' });
+      }
+
       return;
     }
+
+    let id = sanPham?.id;
+
     datDangXuLy(true);
     datLoi('');
 
     try {
-      const raSoat = await raSoatTin(sanPham.id);
+      if (!id || chuaLuu) {
+        id = await luuKemAnh(duLieu);
+      }
+      if (!(await taiAnhCho(id))) {
+        return;
+      }
+
+      const raSoat = await raSoatTin(id);
 
       const tiepTuc = await new Promise<boolean>((resolve) =>
         modal.confirm({
@@ -146,17 +280,22 @@ function BieuMauBienTap({
       );
 
       if (!tiepTuc) {
+        message.info('Đã lưu bản nháp, chưa gửi duyệt');
+
         return;
       }
 
-      const ketQua = await guiDuyetSanPham(sanPham.id);
+      const ketQua = await guiDuyetSanPham(id);
 
       capNhatSanPham(ketQua);
       message.success('Đã gửi sản phẩm đến quản trị viên');
     } catch (loi) {
       datLoi(loiDeDoc(loi));
+      if (!sanPham && id) {
+        message.error(`Đã lưu bản nháp nhưng chưa gửi duyệt: ${loiDeDoc(loi)}`, 8);
+      }
     } finally {
-      datDangXuLy(false);
+      ketThucLuu(id);
     }
   }
 
@@ -235,7 +374,10 @@ function BieuMauBienTap({
               {coTheSua && (
                 <DangBanTuAnh
                   disabled={dangXuLy}
-                  apDung={(d, phanHoi) => {
+                  apDung={(d, phanHoi, anhGoc) => {
+                    if (anhGoc?.length) {
+                      themAnh(anhGoc);
+                    }
                     if (
                       d.danh_muc_id &&
                       String(d.danh_muc_id) !== String(bieuMau.getFieldValue('danh_muc_id'))
@@ -364,32 +506,33 @@ function BieuMauBienTap({
                       ? 'Có thay đổi chưa lưu'
                       : sanPham
                         ? 'Thông tin đã lưu'
-                        : 'Lưu trước để thêm ảnh'}
+                        : 'Có thể lưu trước, gửi duyệt sau'}
                   </span>
                 </div>
               )}
             </Form>
           </section>
-          {sanPham ? (
-            <AnhSanPhamNguoiBan
-              sanPhamId={sanPham.id}
-              danhSach={sanPham.hinh_anh}
-              coTheSua={coTheSua}
-              dangXuLy={dangXuLy}
-              datDangXuLy={datDangXuLy}
-              datSoAnhCho={datSoAnhCho}
-              lamMoi={lamMoi}
-            />
-          ) : (
-            <section className="tam-noi-dung">
-              <h2>02. Hình ảnh sản phẩm</h2>
-              <p>Sau khi lưu bản nháp, bạn có thể tải ảnh thật từ máy tính và chọn ảnh đại diện.</p>
-            </section>
-          )}
+          <AnhSanPhamNguoiBan
+            sanPhamId={sanPham?.id}
+            danhSach={sanPham?.hinh_anh ?? []}
+            coTheSua={coTheSua}
+            dangXuLy={dangXuLy}
+            datDangXuLy={datDangXuLy}
+            anhCho={anhCho}
+            themAnh={themAnh}
+            thuLai={() => void taiAnh(anhCho.tepCho)}
+            lamMoi={lamMoi}
+          />
         </div>
         <aside className="kiem-tra-gui-duyet tam-noi-dung">
-          <span className="nhan-nho">TRƯỚC KHI ĐĂNG BÁN</span>
-          <h2>Sẵn sàng gửi duyệt?</h2>
+          {sanPham && !coTheSua ? (
+            <BuocTiepTheo sanPham={sanPham} />
+          ) : (
+            <>
+              <span className="nhan-nho">TRƯỚC KHI ĐĂNG BÁN</span>
+              <h2>Sẵn sàng gửi duyệt?</h2>
+            </>
+          )}
           {sanPham && (
             <KiemDuyetNoiDung
               key={sanPham.id}
@@ -397,13 +540,15 @@ function BieuMauBienTap({
               coBan={sanPham.kiem_duyet_noi_dung}
             />
           )}
-          <ul>
-            <li>Lưu đầy đủ tên, mô tả và tình trạng.</li>
-            <li>Thêm ít nhất một ảnh thật, tối đa 12 ảnh.</li>
-            <li>Điền các thuộc tính bắt buộc của danh mục.</li>
-          </ul>
-          <p>Sản phẩm chỉ được tạo phiên đấu giá sau khi quản trị viên duyệt.</p>
-          {!!batBuocKiemDinh && (
+          {coTheSua && (
+            <ul>
+              <li>Điền đầy đủ tên, mô tả và tình trạng.</li>
+              <li>Thêm ít nhất một ảnh thật, tối đa 12 ảnh.</li>
+              <li>Điền các thuộc tính bắt buộc của danh mục.</li>
+            </ul>
+          )}
+          {coTheSua && <p>Sản phẩm chỉ được tạo phiên đấu giá sau khi quản trị viên duyệt.</p>}
+          {coTheSua && !!batBuocKiemDinh && (
             <Alert
               type="info"
               showIcon
@@ -422,22 +567,20 @@ function BieuMauBienTap({
                 block
                 type="primary"
                 size="large"
+                loading={dangXuLy}
                 disabled={
-                  !sanPham ||
-                  canLuu ||
-                  !sanPham.hinh_anh.length ||
+                  !danhMucId ||
+                  !coAnh ||
                   thuocTinh.isPending ||
                   thuocTinh.isError ||
                   !!thieuThuocTinh?.length
                 }
                 onClick={() => void guiDuyet()}
               >
-                Gửi duyệt sản phẩm
+                {canLuu || !sanPham ? 'Lưu và gửi duyệt' : 'Gửi duyệt sản phẩm'}
               </Button>
-              {canLuu && (
-                <small className="nhac-gui-duyet">
-                  Lưu thay đổi và tải hoặc bỏ chọn ảnh đang chờ trước khi gửi duyệt.
-                </small>
+              {!coAnh && (
+                <small className="nhac-gui-duyet">Thêm ít nhất một ảnh để gửi duyệt.</small>
               )}
             </>
           )}

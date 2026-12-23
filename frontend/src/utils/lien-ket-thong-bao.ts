@@ -12,6 +12,17 @@ export function lienKetThongBao(
     return '/tai-khoan/vi-pham';
   }
 
+  // Việc chờ Admin mở thẳng hàng đợi tương ứng.
+  const hangDoi: Record<string, string> = {
+    '/admin/verifications': '/quan-tri/xac-minh',
+    '/admin/violations': '/quan-tri/vi-pham',
+    '/admin/auctions': '/quan-tri/phien?tab=huy',
+  };
+
+  if (quanTri && giaTri && Object.hasOwn(hangDoi, giaTri)) {
+    return hangDoi[giaTri];
+  }
+
   const khop =
     /^\/(auctions|orders|disputes|inspections|products|second-chances)\/([1-9]\d*)$/.exec(
       giaTri || '',

@@ -242,7 +242,7 @@ Quyền: Người bán của sản phẩm/đơn; thao tác bán cần xác minh.
 
 Chính chủ/Admin nhận thêm `kiem_dinh_moi_nhat` (object/null) gồm ID, mã, lần, trạng thái, kết quả, ngày rời trung tâm và `co_bao_cao`. Khách không nhận trường này; dùng API tóm tắt công khai riêng.
 
-Chính chủ nhận thêm `co_the_sua` (boolean) và `ly_do_khong_the_sua` (string/null). Chỉ bản nháp/bị từ chối, chưa có phiên và không có hồ sơ kiểm định đang xử lý/giữ hàng mới được sửa. Thông tin này chỉ hỗ trợ giao diện; mỗi thao tác ghi kiểm tra lại trong transaction. Khách chỉ đọc sản phẩm đã duyệt, không nhận hai trường hỗ trợ sửa này.
+Chính chủ nhận thêm `co_the_sua` (boolean) và `ly_do_khong_the_sua` (string/null), cùng `co_the_tao_phien`, `ly_do_khong_tao_phien`, `don_hang_lien_quan_id`, `phien_lien_quan_id` để giao diện chỉ ra bước kế tiếp. Chỉ bản nháp/bị từ chối, chưa có phiên và không có hồ sơ kiểm định đang xử lý/giữ hàng mới được sửa. Thông tin này chỉ hỗ trợ giao diện; mỗi thao tác ghi kiểm tra lại trong transaction. Khách chỉ đọc sản phẩm đã duyệt, không nhận hai trường hỗ trợ sửa này.
 
 ### POST /products — Tạo sản phẩm nháp
 
@@ -913,7 +913,7 @@ Quyền: Admin. Hỗ trợ cùng bộ lọc `page`, `limit`, `q`, `trang_thai`, 
 
 ### POST /admin/inspections/:id/received — Admin ghi nhận trung tâm nhận hàng
 
-Quyền: Admin. Chỉ sau khi người bán đã khai báo gửi hàng (`DANG_VAN_CHUYEN_DEN_TRUNG_TAM`); ở bước chờ gửi trả 409. `serial_khi_nhan` tùy chọn: để trống thì hệ thống cấp mã tem niêm phong `TEM-<id hồ sơ>-<6 ký tự>` để mọi món hàng có mã đối chiếu khi bàn giao hoặc nhận hàng hoàn.
+Quyền: Admin. Chỉ sau khi người bán đã khai báo gửi hàng (`DANG_VAN_CHUYEN_DEN_TRUNG_TAM`); ở bước chờ gửi trả 409. `serial_khi_nhan` tùy chọn: để trống thì hệ thống cấp mã tem niêm phong `TEM-<id hồ sơ>-<6 ký tự>` để mọi món hàng có mã đối chiếu khi bàn giao hoặc nhận hàng hoàn. `bat_dau_ngay` tùy chọn (boolean): `true` thì ghi cả mốc tiếp nhận và mốc bắt đầu kiểm định trong cùng transaction, hồ sơ chuyển thẳng `DANG_KIEM_DINH`; bỏ trống thì dừng ở `DA_NHAN_TAI_TRUNG_TAM` và gọi `/start` sau. Người bán được báo khi trung tâm nhận hàng.
 
 ```json
 {

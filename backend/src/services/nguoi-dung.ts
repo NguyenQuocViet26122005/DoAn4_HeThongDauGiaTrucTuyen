@@ -16,7 +16,7 @@ import cacNguoiDung = require('../repositories/nguoi-dung');
 import kiemTra = require('../validations/du-lieu-dau-vao');
 import { baoDam, batBuocTonTai, cungId } from '../utils/loi';
 import { nguoiDungAnToan } from '../utils/du-lieu-cong-khai';
-import { ghiNhatKy, taoThongBao } from './nhat-ky-thong-bao';
+import { baoViecQuanTri, ghiNhatKy, taoThongBao } from './nhat-ky-thong-bao';
 const maBamGia = bcrypt.hashSync(taoMaNgauNhien(), 12);
 
 async function dangKy(duLieuNhap: unknown) {
@@ -263,6 +263,13 @@ async function guiXacMinh(nguoiDung: NguoiDungDangNhap, dauVao) {
     await khoBanGhi.capNhat('nguoi_dung', nguoiDung.id, { trang_thai_nguoi_ban: 'CHO_XU_LY' });
 
     await ghiNhatKy(nguoiDung.id, 'GUI_XAC_MINH', 'xac_minh_nguoi_ban', id);
+
+    await baoViecQuanTri(
+      'XAC_MINH_CHO_DUYET',
+      'Có hồ sơ người bán chờ duyệt',
+      'Một tài khoản vừa nộp hồ sơ xác minh người bán.',
+      '/admin/verifications',
+    );
 
     return khoBanGhi.layTheoId('xac_minh_nguoi_ban', id);
   });

@@ -49,4 +49,12 @@ async function thongBaoQuanTri(loai, tieuDe, noiDung, lienKet) {
   }
 }
 
-export { ghiNhatKy, taoThongBao, thongBaoMotLan, thongBaoQuanTri };
+// Báo việc mới cho mọi Admin mỗi lần sự kiện xảy ra (gửi duyệt lại vẫn phải báo lại),
+// khác thongBaoQuanTri chỉ báo một lần cho cùng loại và cùng đối tượng.
+async function baoViecQuanTri(loai, tieuDe, noiDung, lienKet) {
+  for (const quanTri of await khoDuLieu.cacQuanTri()) {
+    await taoThongBao(quanTri.id, loai, tieuDe, noiDung, lienKet);
+  }
+}
+
+export { ghiNhatKy, taoThongBao, thongBaoMotLan, thongBaoQuanTri, baoViecQuanTri };

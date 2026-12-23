@@ -10,7 +10,7 @@ import khoKiemDinh = require('../repositories/kiem-dinh');
 import kiemTra = require('../validations/du-lieu-dau-vao');
 import { baoDam, batBuocTonTai, cungId } from '../utils/loi';
 import { chonTruong } from '../utils/du-lieu-cong-khai';
-import { ghiNhatKy, taoThongBao } from './nhat-ky-thong-bao';
+import { baoViecQuanTri, ghiNhatKy, taoThongBao } from './nhat-ky-thong-bao';
 const cacTrangThai = ['BAN_NHAP', 'CHO_XU_LY', 'DA_DUYET', 'TU_CHOI', 'LUU_TRU'];
 
 async function luuDanhMuc(quanTri: NguoiDungDangNhap, idCanSua, dauVao) {
@@ -330,6 +330,10 @@ async function chiTiet(nguoiDung: NguoiDungDangNhap, id) {
       ]);
   const laChuSanPham = nguoiDung && cungId(nguoiDung.id, banGhi.nguoi_ban_id);
   const lyDo = laChuSanPham ? await lyDoKhongDuocSua(banGhi) : null;
+  // Chủ sản phẩm thấy ngay bước kế tiếp; API tạo phiên vẫn kiểm tra lại trong transaction.
+  const chan = laChuSanPham
+    ? await require('./dieu-kien-tao-phien').lyDoKhongTaoPhien(banGhi)
+    : null;
   const hoSo = coQuyenRieng ? await khoKiemDinh.moiNhat(id) : null;
   const kiemDinhMoiNhat = hoSo
     ? {
@@ -349,7 +353,16 @@ async function chiTiet(nguoiDung: NguoiDungDangNhap, id) {
 
   return {
     ...sanPham,
-    ...(laChuSanPham ? { co_the_sua: !lyDo, ly_do_khong_the_sua: lyDo } : {}),
+    ...(laChuSanPham
+      ? {
+          co_the_sua: !lyDo,
+          ly_do_khong_the_sua: lyDo,
+          co_the_tao_phien: !chan,
+          ly_do_khong_tao_phien: chan?.ly_do ?? null,
+          don_hang_lien_quan_id: chan?.don_hang_id ?? null,
+          phien_lien_quan_id: chan?.phien_id ?? null,
+        }
+      : {}),
     ...(coQuyenRieng
       ? {
           kiem_dinh_moi_nhat: kiemDinhMoiNhat,
@@ -388,6 +401,13 @@ async function guiDuyet(nguoiDung: NguoiDungDangNhap, id) {
     });
 
     await ghiNhatKy(nguoiDung.id, 'GUI_DUYET_SAN_PHAM', 'san_pham', id);
+
+    await baoViecQuanTri(
+      'SAN_PHAM_CHO_DUYET',
+      'Có sản phẩm chờ duyệt',
+      'Người bán vừa gửi sản phẩm; hãy kiểm tra nội dung và hình ảnh.',
+      `/products/${id}`,
+    );
 
     return chiTiet(nguoiDung, id);
   });

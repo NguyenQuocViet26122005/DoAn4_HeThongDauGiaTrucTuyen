@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Alert, Descriptions, Skeleton } from 'antd';
+import { Alert, Button, Descriptions, Modal, Skeleton } from 'antd';
 import { Link } from 'react-router-dom';
 import { ChoDuLieu, TrangThai } from './dung-chung';
+import BieuMauDiaChi from './bieu-mau-dia-chi';
 import DatGia from './dat-gia';
 import ThanhToanMoPhong from './thanh-toan-mo-phong';
 import { noiDungDiaChi } from '../utils/dia-chi';
@@ -127,6 +128,8 @@ function ThaoTacNguoiMua({ phien, nguoiDung }: { phien: Phien; nguoiDung: NguoiD
   );
   const [hienTai, datHienTai] = useState(gioMayChu);
   const [ketQuaCoc, datKetQuaCoc] = useState<KetQuaThanhToan>();
+  const [moDiaChi, datMoDiaChi] = useState(false);
+  const [dangLuuDiaChi, datDangLuuDiaChi] = useState(false);
 
   useEffect(() => {
     const dem = setInterval(() => datHienTai(gioMayChu()), 1000);
@@ -167,10 +170,27 @@ function ThaoTacNguoiMua({ phien, nguoiDung }: { phien: Phien; nguoiDung: NguoiD
                 {noiDungDiaChi(diaChiNhan)}
               </p>
             )}
-            <Link className="link-vang" to={`/tai-khoan/dia-chi?phien=${phien.id}`}>
-              {diaChiNhan ? 'Quản lý địa chỉ' : 'Thêm địa chỉ nhận hàng'} ↗
-            </Link>
+            {diaChiNhan ? (
+              <Link className="link-vang" to={`/tai-khoan/dia-chi?phien=${phien.id}`}>
+                Quản lý địa chỉ ↗
+              </Link>
+            ) : (
+              <Button type="primary" onClick={() => datMoDiaChi(true)}>
+                Thêm địa chỉ nhận hàng
+              </Button>
+            )}
           </div>
+          <Modal
+            title="Địa chỉ nhận hàng"
+            open={moDiaChi}
+            footer={null}
+            destroyOnHidden
+            closable={!dangLuuDiaChi}
+            mask={{ closable: !dangLuuDiaChi }}
+            onCancel={() => !dangLuuDiaChi && datMoDiaChi(false)}
+          >
+            <BieuMauDiaChi daLuu={() => datMoDiaChi(false)} dangXuLy={datDangLuuDiaChi} />
+          </Modal>
           {canCoc && (
             <section className="khoi-tham-gia">
               <h2>Cọc tham gia · {tien(phien.so_tien_dat_coc)}</h2>

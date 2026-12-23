@@ -10,7 +10,7 @@ import khoBanGhi = require('../repositories/ban-ghi');
 import khoDuLieu = require('../repositories/tuong-tac');
 import cacDonHang = require('../repositories/don-hang');
 import dichVuDonHang = require('./don-hang');
-import { ghiNhatKy, taoThongBao } from './nhat-ky-thong-bao';
+import { baoViecQuanTri, ghiNhatKy, taoThongBao } from './nhat-ky-thong-bao';
 import kiemTra = require('../validations/du-lieu-dau-vao');
 import { baoDam, batBuocTonTai, cungId } from '../utils/loi';
 import { donViTienNho, chuoiTien } from '../utils/tien';
@@ -141,6 +141,15 @@ async function mo(nguoiDung: NguoiDungDangNhap, donHangId, duLieuNhap: unknown) 
       'Vui lòng phản hồi và cung cấp bằng chứng.',
       `/disputes/${id}`,
     );
+
+    if (nguoiDung.vai_tro !== 'QUAN_TRI') {
+      await baoViecQuanTri(
+        'TRANH_CHAP_CHO_XU_LY',
+        `Đơn #${donHang.id} có tranh chấp mới`,
+        'Tiếp nhận hồ sơ để xem xét bằng chứng của hai bên.',
+        `/disputes/${id}`,
+      );
+    }
 
     return chiTiet(nguoiDung, id);
   });

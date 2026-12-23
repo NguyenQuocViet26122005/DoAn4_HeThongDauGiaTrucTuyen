@@ -57,6 +57,10 @@ export interface SanPham {
   kiem_duyet_noi_dung?: import('../services/ho-tro-dang-ban').KiemDuyetTin;
   co_the_sua?: boolean;
   ly_do_khong_the_sua?: string | null;
+  co_the_tao_phien?: boolean;
+  ly_do_khong_tao_phien?: string | null;
+  don_hang_lien_quan_id?: string | null;
+  phien_lien_quan_id?: string | null;
   bat_buoc_kiem_dinh?: number;
   kiem_dinh_moi_nhat?: KiemDinhMoiNhat | null;
   ngay_duyet?: string | null;

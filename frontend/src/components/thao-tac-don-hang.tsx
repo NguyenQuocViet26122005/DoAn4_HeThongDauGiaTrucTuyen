@@ -109,8 +109,9 @@ export default function ThaoTacDonHang({ don }: { don: DonHang }) {
         nguoiDungId={nguoiDung.id}
         doiTuongId={don.id}
         loai="don-hang"
-        ten={choThanhToan ? 'Thanh toán phần còn lại' : 'Không còn khoản thanh toán mới'}
+        ten="Thanh toán phần còn lại"
         khoa={!choThanhToan || !conHan}
+        anKhiKhoa={!choThanhToan}
         daXuLy={(phanHoi) => {
           datKetQua(phanHoi);
           void lamMoiDon(don.id);

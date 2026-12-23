@@ -65,6 +65,8 @@ test('Gợi ý từ ảnh: xem trước, xác nhận, chọn từng trường v�
   await expect(page.getByLabel('Tên sản phẩm', { exact: true })).toHaveValue('Bình gốm từ ảnh');
   await expect(page.getByLabel('Mô tả chi tiết', { exact: true })).toHaveValue('');
   await expect(page.getByText('Có thay đổi chưa lưu', { exact: true })).toBeVisible();
+  // Ảnh vừa dùng để gợi ý được đưa luôn vào danh sách ảnh sản phẩm, không phải chọn lại.
+  await expect(page.getByText('Sẽ tải lên khi bạn lưu')).toHaveCount(3);
 });
 
 test('Thiếu AI vẫn dùng được form đăng bán và không hiện chatbot', async ({ page }) => {

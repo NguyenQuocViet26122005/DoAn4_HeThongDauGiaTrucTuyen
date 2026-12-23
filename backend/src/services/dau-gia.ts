@@ -14,7 +14,7 @@ import cacNguoiDung = require('../repositories/nguoi-dung');
 import cauHinhNghiepVu = require('./cau-hinh');
 import danhMucSanPham = require('./danh-muc-san-pham');
 import boTinhGia = require('./tinh-gia-tu-dong');
-import { ghiNhatKy, taoThongBao, thongBaoMotLan } from './nhat-ky-thong-bao';
+import { baoViecQuanTri, ghiNhatKy, taoThongBao, thongBaoMotLan } from './nhat-ky-thong-bao';
 import cacSuKien = require('../sockets/su-kien');
 import kiemTra = require('../validations/du-lieu-dau-vao');
 import { baoDam, batBuocTonTai, cungId } from '../utils/loi';
@@ -548,6 +548,13 @@ async function guiYeuCauHuy(nguoiDung: NguoiDungDangNhap, id, duLieuNhap: unknow
     });
 
     await ghiNhatKy(nguoiDung.id, 'YEU_CAU_HUY_PHIEN', 'phien_dau_gia', id);
+
+    await baoViecQuanTri(
+      'YEU_CAU_HUY_PHIEN',
+      `Người bán xin hủy phiên #${id}`,
+      'Phiên vẫn chạy cho đến khi bạn xử lý yêu cầu.',
+      '/admin/auctions',
+    );
 
     return khoBanGhi.layTheoId('yeu_cau_xu_ly', yeuCauId);
   });

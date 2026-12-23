@@ -1,17 +1,9 @@
-import { useEffect, useState } from 'react';
 import { App, Button, Empty, Tag } from 'antd';
 import { AnhSanPham } from './dung-chung';
+import { SO_ANH_TOI_DA, type useAnhCho } from '../hooks/su-dung-anh-cho';
 import type { AnhSanPham as DuLieuAnh } from '../types/san-pham';
-import { loiDeDoc, taiTep } from '../services/api';
-import { chonAnhChinh, ganAnh, xoaAnh } from '../services/san-pham';
-import { maNgauNhien } from '../utils/ma-ngau-nhien';
-
-interface TepCho {
-  id: string;
-  tep: File;
-  url?: string;
-  loi?: string;
-}
+import { loiDeDoc } from '../services/api';
+import { chonAnhChinh, xoaAnh } from '../services/san-pham';
 
 export default function AnhSanPhamNguoiBan({
   sanPhamId,
@@ -19,60 +11,24 @@ export default function AnhSanPhamNguoiBan({
   coTheSua,
   dangXuLy,
   datDangXuLy,
-  datSoAnhCho,
+  anhCho,
+  themAnh,
+  thuLai,
   lamMoi,
 }: {
-  sanPhamId: string;
+  // Chưa có mã khi sản phẩm chưa lưu lần nào; ảnh được giữ lại và tải lên cùng lần lưu.
+  sanPhamId?: string;
   danhSach: DuLieuAnh[];
   coTheSua: boolean;
   dangXuLy: boolean;
   datDangXuLy: (giaTri: boolean) => void;
-  datSoAnhCho: (so: number) => void;
+  anhCho: ReturnType<typeof useAnhCho>;
+  themAnh: (cacTep: File[]) => void;
+  thuLai: () => void;
   lamMoi: () => Promise<unknown>;
 }) {
   const { message, modal } = App.useApp();
-  const [tepCho, datTepCho] = useState<TepCho[]>([]);
-  const [tienDo, datTienDo] = useState('');
-
-  useEffect(() => {
-    datSoAnhCho(tepCho.length);
-  }, [tepCho.length, datSoAnhCho]);
-
-  async function taiDanhSach() {
-    datDangXuLy(true);
-
-    try {
-      for (const [viTri, muc] of tepCho.entries()) {
-        datTienDo(`Đang tải ảnh ${viTri + 1}/${tepCho.length}…`);
-
-        try {
-          const url = muc.url || (await taiTep(muc.tep, 'product'));
-
-          // Giữ URL đã tải để thử lại bước gắn ảnh mà không tạo thêm tệp.
-          datTepCho((cu) =>
-            cu.map((t) =>
-              t.id === muc.id
-                ? {
-                    ...t,
-                    url,
-                    loi: undefined,
-                  }
-                : t,
-            ),
-          );
-          await ganAnh(sanPhamId, url);
-          datTepCho((cu) => cu.filter((t) => t.id !== muc.id));
-        } catch (loi) {
-          datTepCho((cu) => cu.map((t) => (t.id === muc.id ? { ...t, loi: loiDeDoc(loi) } : t)));
-        }
-      }
-
-      await lamMoi();
-    } finally {
-      datTienDo('');
-      datDangXuLy(false);
-    }
-  }
+  const { tepCho, tienDo } = anhCho;
 
   async function suaAnh(thaoTac: () => Promise<unknown>) {
     datDangXuLy(true);
@@ -92,13 +48,15 @@ export default function AnhSanPhamNguoiBan({
     <section className="tam-noi-dung anh-nguoi-ban">
       <div className="tieu-de-khoi-san-pham">
         <h2>02. Hình ảnh sản phẩm</h2>
-        <span>{danhSach.length}/12 ảnh đã lưu</span>
+        <span>
+          {danhSach.length}/{SO_ANH_TOI_DA} ảnh đã lưu
+        </span>
       </div>
       <p>
         Chụp toàn cảnh, các góc chi tiết và điểm trầy xước nếu có. Ảnh đại diện sẽ xuất hiện trong
         danh sách sản phẩm.
       </p>
-      {danhSach.length === 0 && (
+      {danhSach.length + tepCho.length === 0 && (
         <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có ảnh sản phẩm" />
       )}
       <div className="luoi-anh-nguoi-ban">
@@ -113,7 +71,7 @@ export default function AnhSanPhamNguoiBan({
                   <Button
                     size="small"
                     disabled={dangXuLy}
-                    onClick={() => void suaAnh(() => chonAnhChinh(sanPhamId, anh.id))}
+                    onClick={() => void suaAnh(() => chonAnhChinh(sanPhamId!, anh.id))}
                   >
                     Đặt làm đại diện
                   </Button>
@@ -131,7 +89,7 @@ export default function AnhSanPhamNguoiBan({
                       content: 'Nếu bỏ ảnh đại diện, ảnh còn lại đầu tiên sẽ được chọn thay thế.',
                       okText: 'Bỏ ảnh',
                       cancelText: 'Giữ lại',
-                      onOk: () => suaAnh(() => xoaAnh(sanPhamId, anh.id)),
+                      onOk: () => suaAnh(() => xoaAnh(sanPhamId!, anh.id)),
                     })
                   }
                 >
@@ -152,32 +110,12 @@ export default function AnhSanPhamNguoiBan({
               multiple
               aria-label="Chọn ảnh sản phẩm"
               accept="image/png,image/jpeg,image/webp"
-              disabled={dangXuLy || danhSach.length + tepCho.length >= 12}
+              disabled={dangXuLy || danhSach.length + tepCho.length >= SO_ANH_TOI_DA}
               onChange={(suKien) => {
                 const tep = Array.from(suKien.target.files || []);
 
                 suKien.target.value = '';
-                if (tep.length + danhSach.length + tepCho.length > 12) {
-                  message.error('Mỗi sản phẩm tối đa 12 ảnh. Vui lòng chọn ít ảnh hơn.');
-
-                  return;
-                }
-
-                const hopLe = tep.filter((t) => {
-                  if (
-                    !['image/png', 'image/jpeg', 'image/webp'].includes(t.type) ||
-                    t.size === 0 ||
-                    t.size > 5 * 1024 * 1024
-                  ) {
-                    message.error(`${t.name}: cần ảnh JPG, PNG hoặc WebP không quá 5 MB.`);
-
-                    return false;
-                  }
-
-                  return true;
-                });
-
-                datTepCho((cu) => [...cu, ...hopLe.map((tep) => ({ id: maNgauNhien(), tep }))]);
+                themAnh(tep);
               }}
             />
           </label>
@@ -185,23 +123,23 @@ export default function AnhSanPhamNguoiBan({
             <div className="tep-cho-tai">
               {tepCho.map((muc) => (
                 <div key={muc.id}>
+                  <img src={muc.xem} alt="" />
                   <span>
                     {muc.tep.name}
                     <small className={muc.loi ? 'loi-tep' : ''}>
-                      {muc.loi || 'Chưa gắn vào sản phẩm'}
+                      {muc.loi || (sanPhamId ? 'Đang chờ tải lên' : 'Sẽ tải lên khi bạn lưu')}
                     </small>
                   </span>
-                  <Button
-                    disabled={dangXuLy}
-                    onClick={() => datTepCho((cu) => cu.filter((t) => t.id !== muc.id))}
-                  >
+                  <Button disabled={dangXuLy} onClick={() => anhCho.bo(muc)}>
                     Bỏ chọn
                   </Button>
                 </div>
               ))}
-              <Button type="primary" loading={dangXuLy} onClick={() => void taiDanhSach()}>
-                Tải {tepCho.length} ảnh đã chọn
-              </Button>
+              {sanPhamId && !dangXuLy && (
+                <Button type="primary" onClick={thuLai}>
+                  Tải lại {tepCho.length} ảnh chưa xong
+                </Button>
+              )}
             </div>
           )}
           <div role="status" aria-live="polite">
