@@ -23,6 +23,7 @@ export function tongHopThongKeAI(cacDong: { hanh_dong: string; du_lieu_moi: unkn
   const luotGoi = {
     tong: 0,
     thanh_cong: 0,
+    dang_goi: 0,
     loi: {} as Record<string, number>,
     co_anh: 0,
   };
@@ -50,6 +51,9 @@ export function tongHopThongKeAI(cacDong: { hanh_dong: string; du_lieu_moi: unkn
       }
       if (d.ket_qua === 'THANH_CONG') {
         luotGoi.thanh_cong++;
+      } else if (d.ket_qua === 'DANG_GOI') {
+        // Đang chờ AI trả lời, hoặc máy chủ dừng giữa chừng; chưa đủ căn cứ để tính là lỗi.
+        luotGoi.dang_goi++;
       } else {
         const loai = String(d.ket_qua || 'KHONG_RO');
 

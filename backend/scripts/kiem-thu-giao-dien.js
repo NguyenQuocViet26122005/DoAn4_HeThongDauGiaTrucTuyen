@@ -6,6 +6,8 @@ const duongDan = require('node:path');
 process.env.DB_NAME = 'doan4_daugia_kiem_thu';
 process.env.JWT_SECRET = taoNgauNhien(48).toString('hex');
 process.env.JOBS_ENABLED = 'false';
+// Kiểm thử không được gọi AI thật dù máy đang bật AI trong .env.
+process.env.AI_ENABLED = 'false';
 // Web kiểm thử chạy ở 5174; bản web của app di động (Expo) chạy ở 8081.
 const NGUON_KIEM_THU = ['http://localhost:5174', 'http://localhost:8081'];
 process.env.FRONTEND_URL = NGUON_KIEM_THU.join(',');

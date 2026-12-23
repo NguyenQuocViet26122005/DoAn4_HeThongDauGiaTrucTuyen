@@ -26,6 +26,9 @@
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   gap: 12px;
 }
+.anh-da-che .ant-image {
+  width: 100%;
+}
 .anh-da-che img {
   width: 100%;
   aspect-ratio: 1;
@@ -39,8 +42,20 @@
 }
 .kiem-duyet-tin {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   margin-block: 16px;
+}
+/* Tên nút có tên dịch vụ AI nên dài; trên điện thoại phải xuống dòng thay vì đẩy tràn thẻ. */
+.kiem-duyet-tin .ant-btn {
+  max-width: 100%;
+  height: auto;
+  min-height: 40px;
+  white-space: normal;
+}
+/* Nền đặc để chữ của trang phía sau không lẫn vào ảnh đang soi. */
+.ant-image-preview .ant-image-preview-mask {
+  background: rgb(0 0 0 / 92%);
 }
 
 .thong-ke-ai {

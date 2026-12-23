@@ -9,25 +9,21 @@ import { aiSanSang } from './ai';
 import { cheChu, voiBoDocChu } from './doc-chu-anh';
 import { goiAICoGioiHan, luotAIHomNay, THONG_BAO_HET_LUOT } from './luot-ai';
 import { ghiNhatKy } from './nhat-ky-thong-bao';
+import { baoDamConChoXem, layAnhDaXem, luuBanXem } from './ban-xem-anh';
 
 export { cheChu };
 
-const banXem = new Map<string, { user: string; hetHan: number; anh: string[] }>();
 // Mỗi lần gợi ý thành công có một mã dùng một lần để ghi phản hồi người bán áp dụng/sửa trường nào.
 const cacGoiY = new Map<string, { user: string; hetHan: number; truong: Set<string> }>();
+
+const PHAM_VI_DANG_BAN = 'dang_ban';
 
 export async function chuanBiAnh(user, files: Express.Multer.File[]) {
   baoDam(aiSanSang(), 503, 'Chưa cấu hình AI; bạn vẫn đăng bán bằng form hiện có');
   baoDam(files?.length >= 3 && files.length <= 5, 400, 'Chọn từ 3 đến 5 ảnh sản phẩm');
   baoDam((await luotAIHomNay()).con_luot, 429, THONG_BAO_HET_LUOT);
 
-  for (const [k, v] of banXem) {
-    if (v.hetHan < Date.now()) {
-      banXem.delete(k);
-    }
-  }
-
-  baoDam(banXem.size < 10, 429, 'Có nhiều bản xem trước đang chờ; vui lòng thử lại sau');
+  baoDamConChoXem(user.id);
 
   const anh = await voiBoDocChu(async (worker) => {
     const ketQua: string[] = [];
@@ -44,16 +40,9 @@ export async function chuanBiAnh(user, files: Express.Multer.File[]) {
 
     return ketQua;
   });
-  const ma = randomUUID();
-
-  banXem.set(ma, {
-    user: String(user.id),
-    hetHan: Date.now() + 10 * 60000,
-    anh,
-  });
 
   return {
-    ma,
+    ma: luuBanXem(user.id, PHAM_VI_DANG_BAN, anh),
     anh,
     thong_bao:
       'Kiểm tra từng ảnh đã che chữ. Chỉ gửi khi không còn số điện thoại, email, địa chỉ hoặc giấy tờ; OCR có thể bỏ sót. Nếu còn, hủy và chọn ảnh đã cắt bỏ thông tin.',
@@ -75,14 +64,7 @@ export async function goiYTuAnh(user, body: unknown) {
     'Bỏ thông tin liên hệ, địa chỉ khỏi ghi chú trước khi dùng AI',
   );
 
-  const phien = banXem.get(d.ma);
-
-  baoDam(
-    phien && phien.user === String(user.id) && phien.hetHan > Date.now(),
-    404,
-    'Bản xem trước đã hết hạn hoặc không thuộc bạn',
-  );
-
+  const anhDaXem = layAnhDaXem(d.ma, user.id, PHAM_VI_DANG_BAN);
   const danhMuc = await kho.danhSachDanhMuc();
   const khuon = await Promise.all(
     danhMuc.map(async (c) => ({
@@ -112,7 +94,7 @@ export async function goiYTuAnh(user, body: unknown) {
       danh_muc: khuon,
     },
     'dang_ban_tu_anh',
-    phien.anh,
+    anhDaXem,
   );
 
   if (!ai) {

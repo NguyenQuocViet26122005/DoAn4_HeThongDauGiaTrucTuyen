@@ -4,11 +4,12 @@ import { yeuCauDangNhap, nguoiBan, quanTri } from '../middlewares/xac-thuc';
 import gioiHan = require('../middlewares/gioi-han-yeu-cau');
 import xuLyHTTP = require('../controllers/xu-ly-http');
 import { id } from '../validations/du-lieu-dau-vao';
-import { raSoat } from '../services/kiem-duyet-tin';
+import { chuanBiAnhRaSoat, raSoat } from '../services/kiem-duyet-tin';
 import { thamKhaoGia } from '../services/tham-khao-gia';
 import { chuanBiAnh, ghiPhanHoiGoiY, goiYTuAnh } from '../services/dang-ban-tu-anh';
-import { aiSanSang } from '../services/ai';
+import { aiSanSang, tenNhaCungCapAI } from '../services/ai';
 import { luotAIHomNay } from '../services/luot-ai';
+import { boBanXem } from '../services/ban-xem-anh';
 import { thongKeAI } from '../services/thong-ke-ai';
 
 const boDinhTuyen = Router();
@@ -17,6 +18,7 @@ boDinhTuyen.get(
   '/listing-support/status',
   xuLyHTTP(async () => ({
     ai_san_sang: aiSanSang(),
+    nha_cung_cap: tenNhaCungCapAI(),
     con_luot_hom_nay: aiSanSang() ? (await luotAIHomNay()).con_luot : false,
   })),
 );
@@ -24,6 +26,10 @@ boDinhTuyen.get('/listing-support/stats', quanTri, xuLyHTTP(thongKeAI));
 boDinhTuyen.post(
   '/listing-support/products/:id/review',
   xuLyHTTP((r) => raSoat(r.user, id(r.params.id), r.body)),
+);
+boDinhTuyen.post(
+  '/listing-support/products/:id/review-photos',
+  xuLyHTTP((r) => chuanBiAnhRaSoat(r.user, id(r.params.id))),
 );
 boDinhTuyen.get(
   '/listing-support/products/:id/prices',
@@ -54,5 +60,9 @@ boDinhTuyen.post(
   '/listing-support/photos/suggest',
   nguoiBan,
   xuLyHTTP((r) => goiYTuAnh(r.user, r.body)),
+);
+boDinhTuyen.delete(
+  '/listing-support/photos/:ma',
+  xuLyHTTP(async (r) => boBanXem(String(r.params.ma), r.user.id)),
 );
 export = boDinhTuyen;

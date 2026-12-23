@@ -33,7 +33,13 @@ export interface ThongKeAI {
   so_ngay: number;
   ai_san_sang: boolean;
   hom_nay: { da_dung: number; gioi_han: number; con_luot: boolean };
-  luot_goi: { tong: number; thanh_cong: number; co_anh: number; loi: Record<string, number> };
+  luot_goi: {
+    tong: number;
+    thanh_cong: number;
+    dang_goi: number;
+    co_anh: number;
+    loi: Record<string, number>;
+  };
   goi_y: {
     so_lan: number;
     so_truong_goi_y: number;
@@ -55,8 +61,36 @@ export interface ThongKeAI {
   };
 }
 
-export const raSoatTin = (id: string, dungAI = false) =>
-  gui<KiemDuyetTin>(`/listing-support/products/${id}/review`, { dung_ai: dungAI });
+export interface TrangThaiAI {
+  ai_san_sang: boolean;
+  nha_cung_cap?: string | null;
+}
+
+// Có AI thì phải chờ model, lâu hơn hạn chờ mặc định. Chỉ gửi ảnh khi có mã bản xem đã đồng ý.
+export async function raSoatTin(id: string, dungAI = false, maAnh?: string) {
+  return (
+    await http.post<{ data: KiemDuyetTin }>(
+      `/listing-support/products/${id}/review`,
+      { dung_ai: dungAI, ma_anh: maAnh },
+      dungAI ? { timeout: 45000 } : undefined,
+    )
+  ).data.data;
+}
+
+// Máy chủ che chữ trên ảnh của tin để người dùng xem lại; chưa gửi gì cho AI.
+export async function chuanBiAnhRaSoat(id: string) {
+  return (
+    await http.post<{ data: BanXemAnh }>(
+      `/listing-support/products/${id}/review-photos`,
+      {},
+      { timeout: 90000 },
+    )
+  ).data.data;
+}
+
+// Báo máy chủ bỏ ảnh đã chuẩn bị; lỗi thì ảnh cũng tự hết hạn sau 10 phút.
+export const boBanXemAnh = (ma: string) =>
+  http.delete(`/listing-support/photos/${ma}`).catch(() => undefined);
 
 export async function chuanBiAnh(files: File[]) {
   const form = new FormData();

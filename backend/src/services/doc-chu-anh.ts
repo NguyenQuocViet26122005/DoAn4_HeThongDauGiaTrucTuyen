@@ -6,7 +6,28 @@ import { baoDam, LoiUngDung } from '../utils/loi';
 
 let dangDocAnh = false;
 
-// Che toàn bộ chữ OCR phát hiện, bỏ EXIF/GPS. Ảnh đã che mới được gửi ra AI.
+// OCR hay đọc nhầm vân da, hoa văn, ánh kim thành "chữ". Chỉ coi một dòng là chữ khi có từ từ hai ký tự
+// đạt độ tin cậy này, hoặc trông giống số điện thoại/email dù OCR đọc kém.
+const TIN_CAY_TOI_THIEU = 50;
+
+export function laDongChu(dong) {
+  // Thiếu dữ liệu từng từ thì không đủ căn cứ để bỏ qua: vẫn che.
+  if (!dong.words?.length) {
+    return true;
+  }
+
+  const chu = dong.text ?? dong.words.map((t) => t.text).join(' ');
+
+  return (
+    /\d{3,}|@|\d(?:[\s.\-()]*\d){5,}/.test(chu) ||
+    dong.words.some(
+      (t) =>
+        t.confidence >= TIN_CAY_TOI_THIEU && (t.text.match(/[\p{L}\p{N}]/gu) ?? []).length >= 2,
+    )
+  );
+}
+
+// Che các dòng chữ OCR phát hiện, bỏ EXIF/GPS. Ảnh đã che mới được gửi ra AI.
 export async function cheChu(buffer: Buffer, worker) {
   const anh = await sharp(buffer, { limitInputPixels: 24000000 })
     .rotate()
@@ -21,10 +42,16 @@ export async function cheChu(buffer: Buffer, worker) {
   const { data } = await worker.recognize(anh, {}, { blocks: true, text: true });
   const meta = await sharp(anh).metadata();
   const lopChe: sharp.OverlayOptions[] = [];
+  let daXuLyChu = false;
 
   for (const block of data.blocks ?? []) {
     for (const para of block.paragraphs ?? []) {
       for (const line of para.lines ?? []) {
+        if (!laDongChu(line)) {
+          daXuLyChu = true;
+          continue;
+        }
+
         const b = line.bbox;
         const left = Math.max(0, b.x0 - 8);
         const top = Math.max(0, b.y0 - 8);
@@ -32,6 +59,7 @@ export async function cheChu(buffer: Buffer, worker) {
         const height = Math.min(meta.height - top, b.y1 - top + 8);
 
         if (width > 0 && height > 0) {
+          daXuLyChu = true;
           lopChe.push({
             input: await sharp({
               create: {
@@ -52,11 +80,7 @@ export async function cheChu(buffer: Buffer, worker) {
   }
 
   // Nếu OCR có chữ nhưng không có tọa độ thì chặn thay vì gửi ảnh chưa che.
-  baoDam(
-    !data.text?.trim() || lopChe.length > 0,
-    422,
-    'Không che được chữ trên ảnh; hãy chọn ảnh khác',
-  );
+  baoDam(!data.text?.trim() || daXuLyChu, 422, 'Không che được chữ trên ảnh; hãy chọn ảnh khác');
 
   return `data:image/jpeg;base64,${(await sharp(anh).composite(lopChe).jpeg({ quality: 75 }).toBuffer()).toString('base64')}`;
 }

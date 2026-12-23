@@ -1,35 +1,57 @@
 import { useEffect, useState } from 'react';
 import { Alert, Button } from 'antd';
-import { raSoatTin, type KiemDuyetTin } from '../services/ho-tro-dang-ban';
+import AnhDaChe from './anh-da-che';
+import {
+  boBanXemAnh,
+  chuanBiAnhRaSoat,
+  raSoatTin,
+  type BanXemAnh,
+  type KiemDuyetTin,
+  type TrangThaiAI,
+} from '../services/ho-tro-dang-ban';
 import { loiDeDoc } from '../services/api';
 import { useDuLieu } from '../hooks/su-dung-du-lieu';
 import '../styles/ho-tro-dang-ban.css';
 
 export default function KiemDuyetNoiDung({ id, coBan }: { id: string; coBan?: KiemDuyetTin }) {
   const [ketQua, datKetQua] = useState<KiemDuyetTin>();
+  const [banXem, datBanXem] = useState<BanXemAnh>();
   const [dangTai, datDangTai] = useState(false);
   const [loi, datLoi] = useState('');
-  const trangThai = useDuLieu<{ ai_san_sang: boolean }>('/listing-support/status');
+  const trangThai = useDuLieu<TrangThaiAI>('/listing-support/status');
   const duLieu = ketQua ?? coBan;
   const coCanhBao = !!(duLieu?.canh_bao.length || duLieu?.canh_bao_ai?.length);
 
   useEffect(() => {
-    // Bản đã lưu mới cần xóa kết quả rà soát của bản trước đúng một lần.
+    // Bản đã lưu mới cần xóa kết quả rà soát và ảnh chờ gửi của bản trước đúng một lần.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     datKetQua(undefined);
+    datBanXem(undefined);
   }, [coBan]);
 
-  async function quet(dungAI: boolean) {
+  async function chay(congViec: () => Promise<void>) {
     datDangTai(true);
     datLoi('');
     try {
-      datKetQua(await raSoatTin(id, dungAI));
+      await congViec();
     } catch (e) {
       datLoi(loiDeDoc(e));
     } finally {
       datDangTai(false);
     }
   }
+
+  const quet = (dungAI: boolean, maAnh?: string) =>
+    chay(async () => {
+      const kq = await raSoatTin(id, dungAI, maAnh);
+
+      datKetQua(kq);
+      // AI chưa trả lời thì giữ ảnh đã xem để thử lại ngay.
+      if (kq.anh_ai_da_xem) {
+        datBanXem(undefined);
+      }
+    });
+  const tenAI = trangThai.data?.nha_cung_cap ?? 'dịch vụ AI';
 
   return (
     <div className="kiem-duyet-tin">
@@ -67,16 +89,46 @@ export default function KiemDuyetNoiDung({ id, coBan }: { id: string; coBan?: Ki
           Kiểm tra lại bản đã lưu
         </Button>
         {trangThai.data?.ai_san_sang && (
-          <Button loading={dangTai} onClick={() => void quet(true)}>
-            Nhờ AI rà soát thêm
-          </Button>
+          <>
+            <Button loading={dangTai} onClick={() => void quet(true)}>
+              Nhờ AI rà soát thêm
+            </Button>
+            {!banXem && (
+              <Button
+                loading={dangTai}
+                onClick={() => void chay(async () => datBanXem(await chuanBiAnhRaSoat(id)))}
+              >
+                Rà soát kèm ảnh
+              </Button>
+            )}
+          </>
         )}
       </div>
       {trangThai.data?.ai_san_sang && (
         <small>
-          AI nhận nội dung tin, thuộc tính đã lọc và tối đa 3 ảnh sản phẩm đã che chữ; hãy bỏ thông
-          tin liên hệ, địa chỉ trước.
+          Nội dung tin và thuộc tính được gửi đến {tenAI}; hãy bỏ thông tin liên hệ, địa chỉ trước.
+          Ảnh chỉ được gửi khi bạn chọn rà soát kèm ảnh và xem lại ảnh đã che chữ.
         </small>
+      )}
+      {banXem && (
+        <>
+          <Alert type="info" title={banXem.thong_bao} />
+          <AnhDaChe anh={banXem.anh} ten="Ảnh rà soát đã che chữ" />
+          <div className="cac-nut-kiem-dinh">
+            <Button type="primary" loading={dangTai} onClick={() => void quet(true, banXem.ma)}>
+              Ảnh không còn thông tin cá nhân, gửi {tenAI}
+            </Button>
+            <Button
+              disabled={dangTai}
+              onClick={() => {
+                void boBanXemAnh(banXem.ma);
+                datBanXem(undefined);
+              }}
+            >
+              Không gửi ảnh
+            </Button>
+          </div>
+        </>
       )}
       {duLieu?.thong_bao && <Alert type="info" title={duLieu.thong_bao} />}
       {loi && <Alert type="error" title={loi} />}

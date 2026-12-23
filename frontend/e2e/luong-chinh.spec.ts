@@ -67,6 +67,25 @@ test('Thanh toán phần còn lại của đơn chuyển đơn sang chờ gửi 
 
   await expect(page.locator('.thong-tin-don').first()).toContainText('Chờ gửi hàng');
   await expect(page.locator('.tien-trinh-don li[aria-current="step"]')).toHaveText('Gửi hàng');
+
+  // Tải lại: không còn nút nào thì thẻ phải nói rõ tình trạng, không để trống.
+  await page.reload();
+  await expect(
+    page.locator('section.thao-tac-don', { hasText: 'Thao tác của người mua' }),
+  ).toContainText('Đang chờ người bán gửi hàng');
+});
+
+test('Đơn do trung tâm giữ hàng thì báo người mua chờ trung tâm gửi', async ({ page }) => {
+  await dangNhap(page, 'a', '/tai-khoan/don-hang');
+  await page
+    .locator('.the-don', { hasText: 'Đơn thử trung tâm gửi hàng' })
+    .getByRole('link', { name: 'Xem đơn hàng' })
+    .click();
+
+  const thaoTac = page.locator('section.thao-tac-don', { hasText: 'Thao tác của người mua' });
+
+  await expect(thaoTac).toContainText('Đang chờ trung tâm kiểm định gửi hàng');
+  await expect(thaoTac).not.toContainText('người bán gửi hàng');
 });
 
 test('Thông báo của người bán mở đúng khu người bán', async ({ page }) => {

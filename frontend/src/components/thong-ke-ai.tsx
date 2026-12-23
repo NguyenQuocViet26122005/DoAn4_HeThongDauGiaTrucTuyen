@@ -42,6 +42,7 @@ export default function ThongKeAIHoTro() {
           </strong>
           <small>
             {d.so_ngay} ngày: {d.luot_goi.tong} lượt, {d.luot_goi.thanh_cong} thành công,{' '}
+            {d.luot_goi.dang_goi > 0 && `${d.luot_goi.dang_goi} chưa có kết quả, `}
             {d.luot_goi.co_anh} có ảnh
           </small>
         </div>

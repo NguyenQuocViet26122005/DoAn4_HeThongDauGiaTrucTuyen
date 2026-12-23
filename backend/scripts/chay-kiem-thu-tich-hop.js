@@ -9,6 +9,9 @@ const ketQua = spawnSync(process.execPath, ['--test', '--test-isolation=none', t
   cwd: path.resolve(__dirname, '..'),
   env: {
     ...process.env,
+    // Ca kiểm thử tự bật AI giả khi cần; không dùng cấu hình AI thật trong .env.
+    AI_ENABLED: 'false',
+    AI_PROVIDER: 'openai',
     DB_NAME: 'doan4_daugia_kiem_thu',
     JOBS_ENABLED: 'false',
     JWT_SECRET: randomBytes(48).toString('hex'),

@@ -113,7 +113,10 @@ test('HTTP: hỗ trợ đăng bán kiểm tra quyền, lớp 1 không cần AI, 
                   content: [
                     {
                       type: 'output_text',
-                      text: JSON.stringify({ canh_bao: ['MAU_THUAN_THUOC_TINH'] }),
+                      text: JSON.stringify({
+                        cau_lien_he: null,
+                        canh_bao: ['MAU_THUAN_THUOC_TINH'],
+                      }),
                     },
                   ],
                 },

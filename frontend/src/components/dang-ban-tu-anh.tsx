@@ -1,13 +1,16 @@
 import { useState } from 'react';
 import { Alert, Button, Checkbox, Input } from 'antd';
+import AnhDaChe from './anh-da-che';
 import { useDuLieu } from '../hooks/su-dung-du-lieu';
 import { loiDeDoc } from '../services/api';
 import {
+  boBanXemAnh,
   chuanBiAnh,
   goiYAnh,
   type BanXemAnh,
   type GoiYAnh,
   type PhanHoiGoiY,
+  type TrangThaiAI,
 } from '../services/ho-tro-dang-ban';
 import type { BieuMauSanPham, ThuocTinhDanhMuc } from '../types/san-pham';
 import type { DanhMuc } from '../types/du-lieu';
@@ -22,7 +25,7 @@ export default function DangBanTuAnh({
   // anhGoc: ảnh vừa dùng để gợi ý, khi người bán muốn dùng luôn làm ảnh sản phẩm.
   apDung: (giaTri: Partial<BieuMauSanPham>, phanHoi?: PhanHoiGoiY, anhGoc?: File[]) => void;
 }) {
-  const status = useDuLieu<{ ai_san_sang: boolean }>('/listing-support/status');
+  const status = useDuLieu<TrangThaiAI>('/listing-support/status');
   const danhMuc = useDuLieu<DanhMuc[]>('/categories');
   const [files, datFiles] = useState<File[]>([]);
   const [preview, datPreview] = useState<BanXemAnh>();
@@ -89,6 +92,14 @@ export default function DangBanTuAnh({
       ].filter((t) => t.value)
     : [];
 
+  // Ảnh đã chuẩn bị chiếm chỗ trên máy chủ; dùng xong hoặc đổi ảnh thì trả chỗ ngay.
+  function boBanXem() {
+    if (preview) {
+      void boBanXemAnh(preview.ma);
+    }
+    datPreview(undefined);
+  }
+
   return (
     <details className="dang-ban-tu-anh">
       <summary>Gợi ý hồ sơ từ 3–5 ảnh sản phẩm</summary>
@@ -108,7 +119,7 @@ export default function DangBanTuAnh({
               multiple
               onChange={(e) => {
                 datFiles(Array.from(e.target.files ?? []));
-                datPreview(undefined);
+                boBanXem();
                 datGoiY(undefined);
                 datDongY(false);
                 datChon([]);
@@ -133,23 +144,23 @@ export default function DangBanTuAnh({
           {preview && (
             <>
               <Alert type="info" title={preview.thong_bao} />
-              <div className="anh-da-che">
-                {preview.anh.map((url, i) => (
-                  <img key={i} src={url} alt={`Ảnh đã che chữ ${i + 1}`} />
-                ))}
-              </div>
+              <AnhDaChe anh={preview.anh} ten="Ảnh đã che chữ" />
               <label>
                 Ghi chú ngắn về món đồ
                 <Input.TextArea
                   value={ghiChu}
-                  onChange={(e) => datGhiChu(e.target.value)}
+                  onChange={(e) => {
+                    datGhiChu(e.target.value);
+                    // Đồng ý chỉ có giá trị với đúng nội dung đã xem.
+                    datDongY(false);
+                  }}
                   maxLength={500}
                   rows={2}
                 />
               </label>
               <Checkbox checked={dongY} onChange={(e) => datDongY(e.target.checked)}>
                 Tôi đã kiểm tra từng ảnh và ghi chú, không còn thông tin cá nhân; đồng ý gửi bản ảnh
-                đã che và ghi chú đến OpenAI.
+                đã che và ghi chú đến {status.data?.nha_cung_cap ?? 'dịch vụ AI'}.
               </Checkbox>
               <Button
                 disabled={!dongY}
@@ -241,6 +252,8 @@ export default function DangBanTuAnh({
                   datDungAnh(false);
                   datGoiY(undefined);
                   datMaGoiY(undefined);
+                  boBanXem();
+                  datDongY(false);
                 }}
               >
                 Điền các trường đã chọn vào form

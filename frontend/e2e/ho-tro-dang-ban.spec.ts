@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import { dangNhap } from './ho-tro';
 
@@ -8,7 +9,7 @@ test('Gợi ý từ ảnh: xem trước, xác nhận, chọn từng trường v�
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a5l8AAAAASUVORK5CYII=';
   let daGoiAI = false;
   await page.route('**/api/listing-support/status', (r) =>
-    r.fulfill({ json: { success: true, data: { ai_san_sang: true } } }),
+    r.fulfill({ json: { success: true, data: { ai_san_sang: true, nha_cung_cap: 'NVIDIA' } } }),
   );
   await page.route('**/api/listing-support/photos/prepare', (r) =>
     r.fulfill({
@@ -52,10 +53,22 @@ test('Gợi ý từ ảnh: xem trước, xác nhận, chọn từng trường v�
   );
   await page.getByRole('button', { name: 'Chuẩn bị ảnh để xem lại' }).click();
   await expect(page.getByAltText('Ảnh đã che chữ 1')).toBeVisible();
+  // Bấm ảnh mở trình xem toàn màn hình để soi chữ nhỏ trước khi đồng ý.
+  await page.getByAltText('Ảnh đã che chữ 1').click();
+  await expect(page.locator('.ant-image-preview-img')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.ant-image-preview-img')).toBeHidden();
   expect(daGoiAI).toBe(false);
   const nutAI = page.getByRole('button', { name: 'Gợi ý hồ sơ từ ảnh đã kiểm tra' });
   await expect(nutAI).toBeDisabled();
-  await page.getByRole('checkbox', { name: /Tôi đã kiểm tra từng ảnh/ }).check();
+  const oDongY = page.getByRole('checkbox', { name: /Tôi đã kiểm tra từng ảnh.*NVIDIA/ });
+  await oDongY.check();
+  await expect(nutAI).toBeEnabled();
+  // Sửa ghi chú sau khi đồng ý thì phải đồng ý lại.
+  await page.getByLabel('Ghi chú ngắn về món đồ').fill('Bình gốm');
+  await expect(oDongY).not.toBeChecked();
+  await expect(nutAI).toBeDisabled();
+  await oDongY.check();
   await nutAI.click();
   await expect(page.getByText('Bình gốm từ ảnh', { exact: true })).toBeVisible();
   await page.screenshot({ path: 'test-results/goi-y-tu-anh.png', fullPage: true });
@@ -121,17 +134,39 @@ test('Cảnh báo chỉ từ AI vẫn hiện mức cảnh báo; lưu bản mới
     banDaLuu = json.data;
     await r.fulfill({ json });
   });
-  await page.route(`**/api/listing-support/products/${id}/review`, (r) =>
+  const cacYeuCau: { dung_ai: boolean; ma_anh?: string }[] = [];
+  const cacMaDaBo: string[] = [];
+  const anhThat = `data:image/jpeg;base64,${readFileSync('../backend/demo-assets/leica-m3.jpg').toString('base64')}`;
+  await page.route('**/api/listing-support/photos/*', (r) => {
+    cacMaDaBo.push(`${r.request().method()} ${r.request().url().split('/').at(-1)}`);
+    return r.fulfill({ json: { success: true, data: { da_bo: true } } });
+  });
+  await page.route(`**/api/listing-support/products/${id}/review-photos`, (r) =>
     r.fulfill({
       json: {
         success: true,
         data: {
-          ...coBan,
-          canh_bao_ai: [{ ma: 'MAU_THUAN_THUOC_TINH', noi_dung: 'Cảnh báo AI của bản cũ' }],
+          ma: 'ma-anh-da-xem',
+          anh: [anhThat],
+          thong_bao: 'Xem từng ảnh đã che chữ.',
         },
       },
     }),
   );
+  await page.route(`**/api/listing-support/products/${id}/review`, (r) => {
+    const yeuCau = r.request().postDataJSON();
+    cacYeuCau.push(yeuCau);
+    return r.fulfill({
+      json: {
+        success: true,
+        data: {
+          ...coBan,
+          anh_ai_da_xem: yeuCau.ma_anh ? 1 : 0,
+          canh_bao_ai: [{ ma: 'MAU_THUAN_THUOC_TINH', noi_dung: 'Cảnh báo AI của bản cũ' }],
+        },
+      },
+    });
+  });
   await lienKet.click();
   await page.getByRole('button', { name: 'Nhờ AI rà soát thêm' }).click();
   const canhBao = page.locator('.kiem-duyet-tin');
@@ -139,6 +174,36 @@ test('Cảnh báo chỉ từ AI vẫn hiện mức cảnh báo; lưu bản mới
     'Cần đối chiếu trước khi gửi hoặc duyệt',
   );
   await expect(canhBao).toContainText('Cảnh báo AI của bản cũ');
+  expect(cacYeuCau).toEqual([{ dung_ai: true }]);
+  // Kèm ảnh: phải xem ảnh đã che rồi mới gửi; bỏ ảnh thì không gửi gì.
+  await page.getByRole('button', { name: 'Rà soát kèm ảnh' }).click();
+  const anhRaSoat = page.getByAltText('Ảnh rà soát đã che chữ 1');
+  await expect(anhRaSoat).toBeVisible();
+  // Trên điện thoại, ảnh nhỏ phải phóng được ra hết chiều ngang rồi thu phóng tiếp để soi chữ.
+  const khungCu = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  const nutGui = await page
+    .getByRole('button', { name: /Ảnh không còn thông tin cá nhân, gửi/ })
+    .boundingBox();
+  expect(nutGui!.x + nutGui!.width).toBeLessThan(375);
+  await anhRaSoat.click();
+  const anhPhongTo = page.locator('.ant-image-preview-img');
+  await expect(page.locator('.ant-image-preview-mask')).toHaveCSS(
+    'background-color',
+    'rgba(0, 0, 0, 0.92)',
+  );
+  await expect.poll(async () => (await anhPhongTo.boundingBox())?.width ?? 0).toBeGreaterThan(330);
+  await page.keyboard.press('Escape');
+  await expect(anhPhongTo).toBeHidden();
+  await page.setViewportSize(khungCu);
+  await page.getByRole('button', { name: 'Không gửi ảnh' }).click();
+  await expect(page.getByAltText('Ảnh rà soát đã che chữ 1')).toHaveCount(0);
+  expect(cacYeuCau).toHaveLength(1);
+  expect(cacMaDaBo).toEqual(['DELETE ma-anh-da-xem']);
+  await page.getByRole('button', { name: 'Rà soát kèm ảnh' }).click();
+  await page.getByRole('button', { name: /Ảnh không còn thông tin cá nhân, gửi/ }).click();
+  await expect(page.getByAltText('Ảnh rà soát đã che chữ 1')).toHaveCount(0);
+  expect(cacYeuCau[1]).toEqual({ dung_ai: true, ma_anh: 'ma-anh-da-xem' });
   // Chỉ đổi tiêu đề, giữ nguyên mô tả/số ảnh để kiểm tra không phụ thuộc key cũ.
   await page.getByLabel('Tên sản phẩm', { exact: true }).fill('Tin đăng mới có Zalo');
   await page.getByRole('button', { name: 'Lưu bản nháp', exact: true }).click();

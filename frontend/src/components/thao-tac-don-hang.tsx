@@ -11,6 +11,22 @@ import { duocHoanTatDon } from '../utils/don-hang';
 import { mocThoiGian, ngayGio, tien } from '../utils/dinh-dang';
 import { gioMayChu } from '../utils/gio-may-chu';
 
+// Trạng thái không có nút nào cho người mua: nói rõ thay vì để thẻ trống.
+const VIEC_THEO_TRANG_THAI: Record<string, string> = {
+  HOAN_THANH: 'Đơn đã hoàn tất. Bạn không cần làm gì thêm.',
+  DA_HUY: 'Đơn đã hủy. Bạn không cần làm gì thêm.',
+};
+
+function viecCuaNguoiMua(don: DonHang) {
+  if (['CHO_GUI_HANG', 'DA_THANH_TOAN'].includes(don.trang_thai)) {
+    const benGui = don.nguon_gui_hang === 'TRUNG_TAM' ? 'trung tâm kiểm định' : 'người bán';
+
+    return `Đang chờ ${benGui} gửi hàng. Hiện bạn chưa cần làm gì.`;
+  }
+
+  return VIEC_THEO_TRANG_THAI[don.trang_thai] ?? 'Hiện chưa có việc nào cần bạn thực hiện.';
+}
+
 export default function ThaoTacDonHang({ don }: { don: DonHang }) {
   const nguoiDung = usePhienDangNhap((s) => s.nguoiDung);
   const [hienTai, datHienTai] = useState(gioMayChu);
@@ -36,6 +52,8 @@ export default function ThaoTacDonHang({ don }: { don: DonHang }) {
   const conHan = !!don.han_thanh_toan && mocThoiGian(don.han_thanh_toan) > hienTai;
   const duocNhan = don.trang_thai === 'DA_GUI_HANG';
   const duocHoanTat = duocHoanTatDon(don);
+  const dangKiemTra = ['DA_GIAO', 'DANG_KIEM_TRA'].includes(don.trang_thai);
+  const khongConViec = !choThanhToan && !duocNhan && !dangKiemTra;
 
   async function xacNhan() {
     if (
@@ -137,7 +155,8 @@ export default function ThaoTacDonHang({ don }: { don: DonHang }) {
           Tôi đã nhận hàng
         </Button>
       )}
-      {['DA_GIAO', 'DANG_KIEM_TRA'].includes(don.trang_thai) && (
+      {khongConViec && !thongBao && !ketQua && <p>{viecCuaNguoiMua(don)}</p>}
+      {dangKiemTra && (
         <>
           <Alert
             type="info"
